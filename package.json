@@ -1,0 +1,32 @@
+{
+  "name": "stock-market-practice",
+  "version": "0.1.0",
+  "description": "Student paper-trading simulator",
+  "main": "desktop.cjs",
+  "scripts": {
+    "start": "node server.cjs",
+    "desktop": "electron .",
+    "test": "node --test",
+    "build": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "org.stockmarketpractice.app",
+    "productName": "Stock Market Practice",
+    "files": [
+      "index.html",
+      "app.js",
+      "class.js",
+      "desktop.cjs",
+      "preload.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "artifactName": "Stock-Market-Practice.exe"
+  }
+}
