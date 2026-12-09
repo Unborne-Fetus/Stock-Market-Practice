@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8').replace(/\nboot\(\);\s*$/,'');
-function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={cfg,validate,order,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
+function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={quoteLabel,cfg,validate,order,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
 const config={style:'manual',ratio:80,mono:'BTC',auto:'hold'};
 function state(){return {initial:1000,cash:1000,start:Date.now(),config,holdings:{},last:{},trades:[],history:[]}}
 test('manual mode is the only default and auto execution is absent',()=>{const e=engine();assert.equal(e.cfg().style,'manual');assert.doesNotMatch(source,/\bfunction rebalance\s*\(|\brebalance\s*\(\s*\)/);});
@@ -9,3 +9,13 @@ test('no orders after the 30-day window',()=>{let e=engine(),s=state();s.start-=
 test('valid save loads, invalid values rejected',()=>{let e=engine(),s=state();assert.ok(e.validate({version:1,theme:'dark',state:s}));assert.throws(()=>e.validate({version:1,theme:'dark',state:{...s,cash:-1}}));assert.throws(()=>e.validate({version:1,theme:'dark',state:{...s,holdings:{BAD:3}}}))});
 test('legacy automatic save is still accepted for migration',()=>{const e=engine(),s=state();s.config={style:'ratio',ratio:80,mono:'BTC',auto:'daily'};s.holdings.BTC=0.25;s.cash=975;s.last.BTC={price:100,time:Date.now()};assert.ok(e.validate({version:1,theme:'light',state:s}));assert.match(source,/s\.config=cfg\(\);delete s\.rebalanced/);});
 test('all three student tabs link to real panels, with no removed pages',()=>{const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');const tabs=[...html.matchAll(/<a href="#page-([^"]+)" role="tab"/g)].map(m=>m[1]);assert.deepEqual(tabs,['trade','market','class']);for(const name of tabs)assert.ok(html.includes('id="page-'+name+'"'));assert.doesNotMatch(html,/id="page-(bot|settings)"/);});
+
+test('quote labels distinguish possibly delayed stocks, crypto, old and unavailable data',()=>{
+  const e=engine(),now=Date.UTC(2026,0,5,15,30),x={price:100,time:now-60000};
+  assert.equal(e.quoteLabel('KO',x,now),'May be delayed');
+  assert.equal(e.quoteLabel('BND',x,now),'May be delayed');
+  assert.equal(e.quoteLabel('BTC',x,now),'Latest from Coinbase');
+  assert.equal(e.quoteLabel('BTC',{...x,time:now-900001},now),'Last known price');
+  assert.equal(e.quoteLabel('KO',{...x,time:now-900001},now),'Last known price');
+  assert.equal(e.quoteLabel('KO',undefined,now),'No quote');
+});
