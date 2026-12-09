@@ -3,7 +3,7 @@
 Public, MIT-licensed classroom paper-trading simulator. All money is fictional. No brokerage accounts, real orders, borrowing, or investment recommendations.
 
 ## Student use
-Manual trading is the default. The student workspace has five compact tabs: My money, Explore, Auto mode, Class, and Settings. Start an experiment with any fictional USD balance, then simulate fractional buys and sells. Optional bots use fixed allocations: adjustable volatile/steady, three-fund, single-asset and equal-weight. Bot schedules: initial allocation, daily or weekly rebalance. This is an educational allocation simulator, not a market-beating algorithm.
+The student workspace has three compact tabs: My money, Explore and Class. Start an experiment with a fictional USD balance, then practice fractional buys and sells manually. Automatic trading is temporarily disabled; existing saved experiments retain their holdings and cash. Market-data setup and practice controls are available under My money.
 
 - 30 calendar days; five-minute quote polling while the app is open. No background trades when closed and no invented historical trades.
 - Stocks, stock ETFs, bond ETFs and BTC/ETH; watchlist, market highlights, historical chart, experimental statistical projections and provider news.
