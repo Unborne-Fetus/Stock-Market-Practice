@@ -3,20 +3,21 @@
   const get=id=>document.getElementById(id);
   const STORE='smp-class-code-v2', RECENT='smp-class-results-v2', MAX_CACHE_AGE=7*86400000;
   const API='https://stock-practice-class-service.r4f86c2gzg.chatgpt.site/api/class';
-  const CODE=/^(?=.*[A-Z])(?=.*[2-9])[A-HJ-NP-Z2-9]{10}$/;
+  const CODE=/^(?=.*[A-Z])(?=.*[2-9])(?:[A-HJ-NP-Z2-9]{4}|[A-HJ-NP-Z2-9]{10})$/;
+  const validCode=code=>typeof code==='string'&&CODE.test(code)&&new Set(code).size>=(code.length===4?4:6);
   const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let session=null,busy=false;
   try{
     const saved=JSON.parse(localStorage.getItem(STORE)||'null');
-    if(saved&&['student','teacher'].includes(saved.role)&&CODE.test(saved.code)&&/^[0-9a-f]{64}$/.test(saved.token))session=saved;
+    if(saved&&['student','teacher'].includes(saved.role)&&validCode(saved.code)&&/^[0-9a-f]{64}$/.test(saved.token))session=saved;
   }catch{}
   const status=msg=>{get('classStatus').textContent=msg};
   const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
   const normalize=code=>code.toUpperCase().replace(/[\s-]+/g,'');
   function generatedCode(){
     for(;;){
-      const code=Array.from(crypto.getRandomValues(new Uint8Array(10)),x=>ALPHABET[x%32]).join('');
-      if(CODE.test(code)&&new Set(code).size>=6)return code;
+      const code=Array.from(crypto.getRandomValues(new Uint8Array(4)),x=>ALPHABET[x%32]).join('');
+      if(validCode(code))return code;
     }
   }
   function save(){try{if(session)localStorage.setItem(STORE,JSON.stringify(session));else localStorage.removeItem(STORE)}catch{status('The class couldn’t be saved on this browser.')}}
@@ -53,6 +54,9 @@
       for(const item of [row.name,typeof row.returnPct==='number'?row.returnPct.toFixed(2)+'%':'Not started',row.days]){const td=document.createElement('td');td.textContent=String(item);tr.append(td)}
       body.append(tr);
     }
+    get('reopenClass').hidden=session?.role!=='teacher'||session?.code.length!==4;
+    if(session?.role==='teacher'&&session.code.length===4)
+      get('join-window').textContent=cached?'':data.joinUntil>Date.now()?'New students can join until '+new Date(data.joinUntil).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':'Joining is closed. Reopen it to admit more students.';
     status(cached?'Showing saved class results. Refresh for the latest.':session?.role==='teacher'?'Class ready. Share the code with your students.':'Joined. Only people in this class can see the shared practice results.');
   }
   function outcome(){
@@ -78,7 +82,7 @@
   async function enter(role){
     if(session)return;
     const code=normalize(get(role==='teacher'?'teacherCode':'classCode').value);
-    if(!CODE.test(code)||new Set(code).size<6){status('Use 10 letters and digits from the class code.');return}
+    if(!validCode(code)||role==='teacher'&&code.length!==4){status(role==='teacher'?'Use 4 different characters, with letters and numbers.':'Enter the class code your teacher shared.');return}
     if(role==='student'&&!confirm('Join with an automatic nickname and share your simulated gain or loss with this class?'))return;
     return run(async()=>{
       const credentials={code,token:key(),role};
@@ -94,6 +98,9 @@
   get('generateClass').onclick=()=>{get('teacherCode').value=generatedCode()};
   get('copyClass').onclick=async()=>{try{if(session?.role==='teacher'){await navigator.clipboard.writeText(session.code);status('Class code copied.')}}catch{status('Select and copy the code shown above.')}};
   get('classRefresh').onclick=()=>void refresh();
+  get('reopenClass').onclick=()=>void run(async()=>{
+    if(session?.role==='teacher')render(await request('reopen',session));
+  });
   get('leaveClass').onclick=()=>void run(async()=>{if(!session||session.role!=='student')return;await request('leave',session);session=null;clearRecent();save();get('classRows').replaceChildren();get('classCode').value='';status('Left class and removed your shared result.')});
   get('closeClass').onclick=()=>{if(session?.role==='teacher'&&confirm('Close this class and delete its shared results?'))void run(async()=>{await request('close',session);session=null;clearRecent();save();get('classRows').replaceChildren();get('teacherCode').value=generatedCode();status('Class closed and results removed.')})};
   if(location.protocol==='file:'){

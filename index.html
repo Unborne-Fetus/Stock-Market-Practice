@@ -64,15 +64,15 @@ main:not(:has(.page:target)) #tab-trade,main:has(#page-trade:target) #tab-trade,
 <section><h2>Class results</h2><p id="classStatus" role="status" class="muted">Join a class to see results.</p>
 <div class="scroll"><table><thead><tr><th>Student</th><th>Gain / loss</th><th>Days</th></tr></thead><tbody id="classRows"></tbody></table></div>
 <div class="row section-actions"><button id="classRefresh" disabled>Refresh</button><button id="leaveClass" hidden>Leave class</button><button id="closeClass" hidden>Close class</button></div>
-<div id="class-shared-code" hidden><p>Share this class code: <strong id="class-code-display"></strong></p><button id="copyClass" type="button">Copy class code</button></div>
+<div id="class-shared-code" hidden><p>Share this class code: <strong id="class-code-display"></strong></p><button id="copyClass" type="button">Copy class code</button> <button id="reopenClass" type="button" hidden>Reopen joining</button><p id="join-window" class="muted"></p></div>
 <p id="class-web" hidden><a href="https://unborne-fetus.github.io/Stock-Market-Practice/#page-class" target="_blank" rel="noopener noreferrer">Open the Class page in your browser</a></p></section>
 <section id="class-entry"><h2>Join a class</h2><form id="joinForm" class="fields">
 <label class="wide">Class code<input id="classCode" placeholder="Paste your teacher’s code" maxlength="15" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
 <button class="primary" type="submit" id="joinClass">Join class</button></form>
 <details class="section-actions"><summary>Teacher: create a class</summary><form id="teacherForm" class="fields section-actions">
-<label class="wide">Class code<input id="teacherCode" maxlength="15" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+<label class="wide">Class code<input id="teacherCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
 <button type="button" id="generateClass">New code</button><button class="primary" type="submit" id="createClass">Create class</button></form>
 <p class="muted">Copy the code after you create the class. Keep this browser to manage it.</p></details></section>
 </div></div>
 <footer class="footer"><span id="saved" role="status"></span><span class="muted"> · Price-only returns · Data provided for free by IEX. By accessing or using IEX Historical Data, you agree to the <a href="https://www.iex.io/legal/hist-data-terms" target="_blank" rel="noopener noreferrer">IEX Historical Data Terms of Use</a>.</span></footer>
-</main><script src="class.js?v=20261209-class1" defer></script></body></html>
+</main><script src="class.js?v=20261209-class2" defer></script></body></html>

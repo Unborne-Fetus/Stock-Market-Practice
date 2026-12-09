@@ -99,3 +99,28 @@ test('offline class cache accepts just under a week and discards seven-day-old d
   assert.equal(result(),null);
   assert.equal(removed,true);
 });
+
+test('four-character codes open briefly; teachers can reopen without ejecting students',async()=>{
+  const {default:worker}=await import('../class-service/worker.mjs');
+  const {db,sql}=fixture();
+  const short='J7KP';
+  const r=await call(worker,db,'create',short,key('f'));
+  assert.equal(r.status,201);
+  const data=await r.json();
+  assert.ok(data.joinUntil>Date.now()+29*60000);
+  assert.equal((await call(worker,db,'join',short,key('a'))).status,200);
+  sql.exec("UPDATE limits SET expires=0 WHERE id LIKE 'invite:%'");
+  assert.equal((await call(worker,db,'join',short,key('b'))).status,404);
+  assert.equal((await call(worker,db,'list',short,key('a'))).status,200);
+  assert.equal((await call(worker,db,'reopen',short,key('a'))).status,403);
+  assert.equal((await call(worker,db,'reopen',short,key('f'))).status,200);
+  assert.equal((await call(worker,db,'join',short,key('b'))).status,200);
+  assert.equal((await call(worker,db,'close',short,key('f'))).status,200);
+  assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM members').get().n,0);
+});
+test('browser creates four-character codes and still accepts existing long codes',()=>{
+  const js=fs.readFileSync(path.join(source,'class.js'),'utf8');
+  assert.match(js,/getRandomValues\(new Uint8Array\(4\)\)/);
+  assert.match(js,/validCode\(saved.code\)/);
+  assert.match(js,/role==='teacher'&&code.length!==4/);
+});

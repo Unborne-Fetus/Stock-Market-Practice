@@ -1,6 +1,8 @@
 const PUBLIC_ORIGIN='https://unborne-fetus.github.io';
 const LIFESPAN=35*86400000;
-const CODE=/^(?=.*[A-Z])(?=.*[2-9])[A-HJ-NP-Z2-9]{10}$/;
+const CODE=/^(?=.*[A-Z])(?=.*[2-9])(?:[A-HJ-NP-Z2-9]{4}|[A-HJ-NP-Z2-9]{10})$/;
+const JOIN_WINDOW=30*60000;
+const validCode=code=>typeof code==='string'&&CODE.test(code)&&new Set(code).size>=(code.length===4?4:6);
 const KEY=/^[0-9a-f]{64}$/;
 const WINDOW=60000;
 const encoder=new TextEncoder();
@@ -48,25 +50,41 @@ export default {async fetch(req,env){
     let input;
     try{input=await readSmall(req)}catch{return answer(400,{error:'Could not read this request.'})}
     const {action,code,token}=input||{};
-    if(typeof code!=='string'||!CODE.test(code)||new Set(code).size<6||typeof token!=='string'||!KEY.test(token))
-      return answer(400,{error:'Enter a valid 10-character class code.'});
+    if(!validCode(code)||typeof token!=='string'||!KEY.test(token))
+      return answer(400,{error:'Enter a valid class code.'});
     const room=await hash('room:'+code);
     const member=await hash('member:'+room+':'+token);
     const owner=await hash('owner:'+room+':'+token);
+    const short=code.length===4, invitation='invite:'+room;
+    const openUntil=async()=>short?(await db.prepare('SELECT expires FROM limits WHERE id=?1').bind(invitation).first())?.expires??0:null;
+    const joinAttempt='join-miss:'+limiter;
+    async function notFound(message){
+      if(short&&action==='join')await db.prepare('INSERT INTO limits VALUES(?1,1,?2) ON CONFLICT(id) DO UPDATE SET hits=hits+1').bind(joinAttempt,(window+1)*WINDOW).run();
+      return answer(404,{error:message});
+    }
+    if(short&&action==='join'){
+      const misses=await db.prepare('SELECT hits FROM limits WHERE id=?1').bind(joinAttempt).first();
+      if((misses?.hits??0)>=10)return answer(429,{error:'Too many incorrect codes. Try again in a minute.'});
+    }
     if(action==='create'){
       const creationLimit=await hash('create:'+Math.floor(now/86400000)+':'+ip);
       const daily=await db.prepare('INSERT INTO limits VALUES(?1,1,?2) ON CONFLICT(id) DO UPDATE SET hits=hits+1 RETURNING hits').bind(creationLimit,(Math.floor(now/86400000)+1)*86400000).first();
       if(daily.hits>12)return answer(429,{error:'Too many classes created today from this connection.'});
-      const inserted=await db.prepare('INSERT OR IGNORE INTO rooms VALUES(?1,?2,?3)').bind(room,owner,now+LIFESPAN).run();
+      const create=db.prepare('INSERT OR IGNORE INTO rooms VALUES(?1,?2,?3)').bind(room,owner,now+LIFESPAN);
+      const [inserted]=short?await db.batch([create,db.prepare('INSERT INTO limits(id,hits,expires) SELECT ?1,0,?2 FROM rooms WHERE id=?3 AND owner=?4 ON CONFLICT(id) DO UPDATE SET expires=excluded.expires').bind(invitation,now+JOIN_WINDOW,room,owner)]):[await create.run()];
       if(inserted.meta.changes!==1)return answer(409,{error:'That code is already in use. Choose a new one.'});
-      return answer(201,{role:'teacher',members:[]});
+      return answer(201,{role:'teacher',members:[],joinUntil:short?now+JOIN_WINDOW:null});
     }
     const row=await db.prepare('SELECT owner FROM rooms WHERE id=?1 AND expires>?2').bind(room,now).first();
-    if(!row)return answer(404,{error:'Class not found. Check the code with your teacher.'});
+    if(!row)return await notFound(short&&action==='join'?'Could not join. Check the code or ask your teacher to reopen joining.':'Class not found. Check the code with your teacher.');
     const teacher=row.owner===owner;
+    if(action==='reopen'){
+      if(!teacher||!short)return answer(403,{error:'Only the teacher who created this class can reopen joining.'});
+      await db.prepare('INSERT INTO limits VALUES(?1,0,?2) ON CONFLICT(id) DO UPDATE SET expires=excluded.expires').bind(invitation,now+JOIN_WINDOW).run();
+    }
     if(action==='close'){
       if(!teacher)return answer(403,{error:'Only the teacher can close the class.'});
-      await db.prepare('DELETE FROM rooms WHERE id=?1 AND owner=?2').bind(room,owner).run();
+      await db.batch([db.prepare('DELETE FROM rooms WHERE id=?1 AND owner=?2').bind(room,owner),db.prepare('DELETE FROM limits WHERE id=?1').bind(invitation)]);
       return answer(200,{closed:true});
     }
     if(action==='leave'){
@@ -74,6 +92,8 @@ export default {async fetch(req,env){
       return answer(200,{left:true});
     }
     if(action==='join'){
+      if(short&&(await openUntil())<=now&&!(await db.prepare('SELECT member FROM members WHERE room=?1 AND member=?2').bind(room,member).first()))
+        return await notFound('Could not join. Check the code or ask your teacher to reopen joining.');
       // Automatic alias: no real name, account, email, or balance collected.
       const alias='Student '+member.slice(0,6).toUpperCase();
       await db.prepare('INSERT OR IGNORE INTO members(room,member,alias,result,days,updated) SELECT ?1,?2,?3,NULL,0,?4 WHERE (SELECT COUNT(*) FROM members WHERE room=?1)<150').bind(room,member,alias,now).run();
@@ -86,9 +106,9 @@ export default {async fetch(req,env){
       if(!(returnPct===null||typeof returnPct==='number'&&Number.isFinite(returnPct)&&returnPct>=-100&&returnPct<=100000)||!Number.isInteger(days)||days<0||days>30)
         return answer(400,{error:'Invalid practice result.'});
       await db.prepare('UPDATE members SET result=?1,days=?2,updated=?3 WHERE room=?4 AND member=?5').bind(returnPct,days,now,room,member).run();
-    }else if(!['join','list'].includes(action))return answer(400,{error:'Unknown class action.'});
+    }else if(!['join','list','reopen'].includes(action))return answer(400,{error:'Unknown class action.'});
     const {results}=await db.prepare('SELECT alias AS name,result AS returnPct,days,updated FROM members WHERE room=?1 ORDER BY alias').bind(room).all();
-    return answer(200,{role:teacher?'teacher':'student',members:results});
+    return answer(200,{role:teacher?'teacher':'student',members:results,...(teacher?{joinUntil:await openUntil()}:{})});
   }catch{
     return answer(503,{error:'Class service is temporarily unavailable. Try again shortly.'});
   }
