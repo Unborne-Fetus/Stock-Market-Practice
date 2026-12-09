@@ -74,8 +74,28 @@ test('web Class has only a code for students and no server address field',()=>{
 
 test('class cache reopens only the current membership and is removed when leaving',()=>{
   const js=fs.readFileSync(path.join(source,'class.js'),'utf8');
-  assert.match(js,/MAX_CACHE_AGE=86400000/);
+  assert.match(js,/MAX_CACHE_AGE=7\*86400000/);
   assert.match(js,/value.code===session.code&&value.token===session.token/);
   assert.match(js,/if\(session\)\{const saved=recent\(\);if\(saved\)render\(saved,true\);void refresh\(\)\}/);
   assert.match(js,/await request\('leave',session\);session=null;clearRecent\(\);save\(\)/);
+});
+
+test('offline class cache accepts just under a week and discards seven-day-old data',()=>{
+  const js=fs.readFileSync(path.join(source,'class.js'),'utf8');
+  const start=js.indexOf('  function recent(){');
+  const end=js.indexOf('  function clearRecent()',start);
+  assert.ok(start>=0&&end>start);
+  let timestamp=700000000-7*86400000+1, removed=false;
+  const result=require('node:vm').runInNewContext(js.match(/RECENT='[^']+', MAX_CACHE_AGE=[^;]+/)[0].replace(/^/,'const ')+';'+js.slice(start,end)+'; recent', {
+    session:{code:'QF74RX9J3K',token:'same-browser-secret'},
+    Date:{now:()=>700000000},
+    localStorage:{
+      getItem:()=>JSON.stringify({code:'QF74RX9J3K',token:'same-browser-secret',time:timestamp,members:[]}),
+      removeItem:()=>{removed=true}
+    }
+  });
+  assert.ok(result());
+  timestamp--;
+  assert.equal(result(),null);
+  assert.equal(removed,true);
 });

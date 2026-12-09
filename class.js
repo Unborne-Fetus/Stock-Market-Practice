@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
   const get=id=>document.getElementById(id);
-  const STORE='smp-class-code-v2', RECENT='smp-class-results-v2', MAX_CACHE_AGE=86400000;
+  const STORE='smp-class-code-v2', RECENT='smp-class-results-v2', MAX_CACHE_AGE=7*86400000;
   const API='https://stock-practice-class-service.r4f86c2gzg.chatgpt.site/api/class';
   const CODE=/^(?=.*[A-Z])(?=.*[2-9])[A-HJ-NP-Z2-9]{10}$/;
   const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
