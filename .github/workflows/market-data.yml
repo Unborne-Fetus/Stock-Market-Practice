@@ -1,8 +1,18 @@
 name: Publish market prices
 on:
   workflow_dispatch:
+    inputs:
+      date:
+        description: 'Optional historical session (YYYYMMDD)'
+        required: false
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/iex-market.py'
+      - 'scripts/iex-decode.go'
+      - '.github/workflows/market-data.yml'
   schedule:
-    - cron: '*/5 13-21 * * 1-5'
+    - cron: '17 11 * * 1-6'
 concurrency:
   group: stock-practice-market-data
   cancel-in-progress: false
@@ -11,41 +21,27 @@ permissions:
 jobs:
   prices:
     runs-on: ubuntu-latest
-    env:
-      FINNHUB_TOKEN: ${{ secrets.FINNHUB_TOKEN }}
-      MARKET_DATA_REDISTRIBUTION_APPROVED: ${{ vars.MARKET_DATA_REDISTRIBUTION_APPROVED }}
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Check provider authorization
-        id: provider
-        shell: bash
-        run: |
-          if [[ -z "$FINNHUB_TOKEN" || "$MARKET_DATA_REDISTRIBUTION_APPROVED" != "true" ]]; then
-            echo "::notice::No authorized public stock data provider configured. Student clients will show unavailable stock prices."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Collect approved market snapshot
-        if: steps.provider.outputs.ready == 'true'
+      - name: Build public IEX capture decoder
+        run: go build -o "$RUNNER_TEMP/iex-decode" scripts/iex-decode.go
+      - name: Collect completed trading session
         env:
           GH_TOKEN: ${{ github.token }}
+          IEX_DATE: ${{ inputs.date }}
         shell: bash
         run: |
           gh api "repos/$GITHUB_REPOSITORY/contents/market.json?ref=market-data" --jq .content | base64 -d > "$RUNNER_TEMP/previous-market.json" || true
-          node scripts/market-data.cjs "$RUNNER_TEMP/market.json" "$RUNNER_TEMP/previous-market.json"
-      - name: Publish data without rebuilding applications
-        if: steps.provider.outputs.ready == 'true'
+          python3 scripts/iex-market.py "$RUNNER_TEMP/market.json" "$RUNNER_TEMP/previous-market.json" "$RUNNER_TEMP/iex-decode"
+      - name: Publish daily reference data
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/market-data" --silent; then
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/market-data -f sha="$GITHUB_SHA" --silent
+          if cmp -s "$RUNNER_TEMP/market.json" "$RUNNER_TEMP/previous-market.json"; then
+            echo "No new data to publish."
+            exit 0
           fi
-          old_sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/market.json?ref=market-data" --jq .sha 2>/dev/null || true)
-          encoded=$(base64 -w 0 "$RUNNER_TEMP/market.json")
-          jq -n --arg content "$encoded" --arg sha "$old_sha" '{message:"Update authorized market snapshot",branch:"market-data",content:$content} + (if $sha == "" then {} else {sha:$sha} end)' | gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/market.json" --input - --silent
+          old_sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/market.json?ref=market-data" --jq .sha)
+          python3 -c 'import base64,json,sys; print(json.dumps({"message":"Update public IEX reference prices","branch":"market-data","sha":sys.argv[2],"content":base64.b64encode(open(sys.argv[1],"rb").read()).decode()}))' "$RUNNER_TEMP/market.json" "$old_sha" | gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/market.json" --input - --silent
