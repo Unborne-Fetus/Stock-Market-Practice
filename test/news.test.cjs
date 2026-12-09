@@ -13,6 +13,8 @@ test('student bulletins explain finance jargon while keeping numbers and uncerta
   assert.equal(simplifyHeadline('CEO says “Fed may cut rates”'),'Chief executive says “Fed may cut rates”');
   assert.equal(simplifyHeadline('Company gives retention bonuses to executives'),'Company gives bonuses to keep top managers');
   assert.equal(simplifyHeadline('Company unveiled AI workflows across enterprise apps'),'Company introduced artificial intelligence work processes across business software');
+  assert.equal(simplifyHeadline('Fed’s Hawkish Message Sends Stocks on Roller-Coaster Ride'),'The U.S. central bank’s message favoring higher interest rates makes stock prices swing sharply');
+  assert.equal(simplifyHeadline('Treasury yields fall as bond yields slip'),'U.S. government bond interest rates fall as bond interest rates slip');
 });
 test('RSS bulletins retain the original headline, real article, publisher and publication time',()=>{
   const items=parseRss(rss([story]),FEEDS[0],NOW);
