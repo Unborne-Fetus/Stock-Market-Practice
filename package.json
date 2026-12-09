@@ -20,8 +20,6 @@
       "index.html",
       "app.js",
       "class.js",
-      "quote-card.html",
-      "quote-card.js",
       "desktop.cjs",
       "preload.cjs",
       "package.json"

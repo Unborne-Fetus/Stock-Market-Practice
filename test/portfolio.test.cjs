@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8').replace(/\nboot\(\);\s*$/,'');
-function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={K,matchingAssets,stockQuote,backupQuote,eligible,quoteLabel,cfg,validate,order,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
+function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={K,matchingAssets,stockQuote,eligible,quoteLabel,cfg,validate,order,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
 const config={style:'manual',ratio:80,mono:'BTC',auto:'hold'};
 function state(){return {initial:1000,cash:1000,start:Date.now(),config,holdings:{},last:{},trades:[],history:[]}}
 test('manual mode is the only default and auto execution is absent',()=>{const e=engine();assert.equal(e.cfg().style,'manual');assert.doesNotMatch(source,/\bfunction rebalance\s*\(|\brebalance\s*\(\s*\)/);});
@@ -25,41 +25,40 @@ test('empty market feed never produces fabricated quotes',()=>{let e=engine();as
 
 test('daily IEX references retain source timestamps and are eligible only while recent',()=>{let e=engine(),now=Date.now(),s=state();let x=e.stockQuote({source:'IEX HIST',quotes:{KO:{price:50,time:now-86400000,reference:true}}},'KO');assert.equal(x.source,'IEX HIST');assert.equal(e.quoteLabel('KO',x,now),'IEX daily reference');e.set(s,{KO:x});assert.equal(e.eligible('KO'),true);e.set(s,{KO:{...x,time:now-6*86400000}});assert.equal(e.eligible('KO'),false);});
 
-test('fallback covers stocks and funds without affecting the order feed',()=>{
-  const e=engine(),session=state();
-  for(const k of ['AAPL','BRK.B','SPY','BND']){
-    const fallback=e.backupQuote(k);
-    assert.ok(fallback.url.startsWith('https://www.quotelinks.com/'));
-    assert.equal(fallback.kind,['SPY','BND'].includes(k)?'etf':'stock');
+test('real reported stock prices support fractional practice buys and sells after close',()=>{
+  const e=engine(),session=state(),stamp=Date.now()-86400000;
+  const quote=e.stockQuote({source:'Yahoo Finance',quotes:{AAPL:{price:200,time:stamp,change:2,reference:true}}},'AAPL');
+  e.set(session,{AAPL:quote});
+  assert.equal(e.eligible('AAPL'),true);
+  assert.equal(e.quoteLabel('AAPL',quote),'Last reported market price');
+  e.order('AAPL','buy',100,'Manual');
+  assert.ok(Math.abs(session.cash-900)<1e-8);
+  assert.ok(session.holdings.AAPL>0&&session.holdings.AAPL<0.5);
+  assert.equal(session.trades[0].quotePrice,200);
+  assert.equal(session.trades[0].quoteTime,stamp);
+  assert.equal(session.trades[0].source,'Yahoo Finance');
+  e.order('AAPL','sell',100,'Manual');
+  assert.equal(session.holdings.AAPL,0);
+  assert.ok(session.cash>999&&session.cash<1000);
+});
+test('outdated, future and untrusted references never fill practice stock orders',()=>{
+  const e=engine(),session=state(),now=Date.now();
+  for(const quote of [
+    {price:200,time:now-6*86400000,source:'Yahoo Finance',reference:true},
+    {price:200,time:now+120000,source:'Yahoo Finance',reference:true},
+    {price:200,time:now-86400000,source:'Unknown',reference:true}
+  ]){
+    e.set(session,{AAPL:quote});
+    assert.equal(e.eligible('AAPL'),false);
+    assert.throws(()=>e.order('AAPL','buy',100,'Manual'),/recent reported/);
   }
-  assert.equal(e.backupQuote('BTC'),null);
-  assert.equal(e.backupQuote('__proto__'),null);
-  e.set(session,{});
-  assert.throws(()=>e.order('AAPL','buy',100,'test'),/fresh quote/);
-  assert.equal(session.cash,1000);
-  const recent={price:50,time:Date.now()-86400000,reference:true,source:'IEX HIST'};
-  e.set(session,{AAPL:recent});
-  assert.equal(e.backupQuote('AAPL'),null);
-  e.set(session,{AAPL:{...recent,time:Date.now()-6*86400000}});
-  assert.equal(e.backupQuote('AAPL').kind,'stock');
+  assert.equal(session.cash,1000);assert.equal(session.trades.length,0);
+  assert.throws(()=>e.stockQuote({quotes:{AAPL:{price:100,time:now+120000}}},'AAPL'),/unavailable/);
 });
-test('the third-party embed is isolated and packaged in the student entry points',()=>{
-  const file=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-  const frame=file('index.html').match(/<iframe[^>]*id="backup-quote-frame"[^>]*>/)?.[0];
-  assert.match(frame,/sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"/);
-  assert.doesNotMatch(frame,/allow-same-origin|allow-top-navigation/);
-  assert.doesNotMatch(file('app.js'),/postMessage|contentWindow|stockcard\.js/);
-  assert.match(file('quote-card.js'),/https:\/\/www\.quotelinks\.com\/widgets\/stockcard\.js/);
-  assert.match(file('.github/workflows/build.yml'),/cp quote-card.html quote-card.js public/);
-  for(const name of ['quote-card.html','quote-card.js'])assert.ok(JSON.parse(file('package.json')).build.files.includes(name));
-});
-
-test('Explore places the provider price inside its full chart with no separate card heading',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-  const widget=fs.readFileSync(path.join(__dirname,'..','quote-card.js'),'utf8');
-  assert.doesNotMatch(html,/<strong>Last close<\/strong>/);
-  assert.match(html,/class="chart-section"><h2>Price over time/);
-  assert.match(html,/chart-section:has\(#backup-quote:not\(\[hidden\]\)\) \.native-chart/);
-  assert.match(widget,/card\.dataset\.size='full'/);
-  assert.match(widget,/card\.dataset\.range='1m'/);
+test('new stock trades survive the existing save format',()=>{
+  const e=engine(),session=state();
+  e.set(session,{SPY:{price:500,time:Date.now()-86400000,source:'Yahoo Finance',reference:true}});
+  e.order('SPY','buy',25,'Manual');
+  const saved=JSON.parse(JSON.stringify({version:1,theme:'light',state:session}));
+  assert.ok(e.validate(saved));assert.equal(saved.state.trades[0].source,'Yahoo Finance');
 });
