@@ -6,6 +6,8 @@ on:
       - 'index.html'
       - 'app.js'
       - 'class.js'
+      - 'quote-card.html'
+      - 'quote-card.js'
       - 'server.cjs'
       - 'test/**'
       - 'package.json'
@@ -39,6 +41,7 @@ jobs:
         shell: bash
         run: |
           mkdir public
+          cp quote-card.html quote-card.js public/
           version="${GITHUB_SHA:0:12}"
           cp app.js "public/app-${version}.js"
           cp class.js "public/class-${version}.js"

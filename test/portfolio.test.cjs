@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8').replace(/\nboot\(\);\s*$/,'');
-function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={K,matchingAssets,stockQuote,eligible,quoteLabel,cfg,validate,order,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
+function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={K,matchingAssets,stockQuote,backupQuote,eligible,quoteLabel,cfg,validate,order,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
 const config={style:'manual',ratio:80,mono:'BTC',auto:'hold'};
 function state(){return {initial:1000,cash:1000,start:Date.now(),config,holdings:{},last:{},trades:[],history:[]}}
 test('manual mode is the only default and auto execution is absent',()=>{const e=engine();assert.equal(e.cfg().style,'manual');assert.doesNotMatch(source,/\bfunction rebalance\s*\(|\brebalance\s*\(\s*\)/);});
@@ -24,3 +24,32 @@ test('expanded catalog is searchable and covers eight categories',()=>{let e=eng
 test('empty market feed never produces fabricated quotes',()=>{let e=engine();assert.throws(()=>e.stockQuote({quotes:{}},'KO'),/Price unavailable/);let x=e.stockQuote({quotes:{KO:{price:10,time:Date.now(),change:1}}},'KO');assert.equal(x.price,10)});
 
 test('daily IEX references retain source timestamps and are eligible only while recent',()=>{let e=engine(),now=Date.now(),s=state();let x=e.stockQuote({source:'IEX HIST',quotes:{KO:{price:50,time:now-86400000,reference:true}}},'KO');assert.equal(x.source,'IEX HIST');assert.equal(e.quoteLabel('KO',x,now),'IEX daily reference');e.set(s,{KO:x});assert.equal(e.eligible('KO'),true);e.set(s,{KO:{...x,time:now-6*86400000}});assert.equal(e.eligible('KO'),false);});
+
+test('fallback covers stocks and funds without affecting the order feed',()=>{
+  const e=engine(),session=state();
+  for(const k of ['AAPL','BRK.B','SPY','BND']){
+    const fallback=e.backupQuote(k);
+    assert.ok(fallback.url.startsWith('https://www.quotelinks.com/'));
+    assert.equal(fallback.kind,['SPY','BND'].includes(k)?'etf':'stock');
+  }
+  assert.equal(e.backupQuote('BTC'),null);
+  assert.equal(e.backupQuote('__proto__'),null);
+  e.set(session,{});
+  assert.throws(()=>e.order('AAPL','buy',100,'test'),/fresh quote/);
+  assert.equal(session.cash,1000);
+  const recent={price:50,time:Date.now()-86400000,reference:true,source:'IEX HIST'};
+  e.set(session,{AAPL:recent});
+  assert.equal(e.backupQuote('AAPL'),null);
+  e.set(session,{AAPL:{...recent,time:Date.now()-6*86400000}});
+  assert.equal(e.backupQuote('AAPL').kind,'stock');
+});
+test('the third-party embed is isolated and packaged in the student entry points',()=>{
+  const file=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+  const frame=file('index.html').match(/<iframe[^>]*id="backup-quote-frame"[^>]*>/)?.[0];
+  assert.match(frame,/sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"/);
+  assert.doesNotMatch(frame,/allow-same-origin|allow-top-navigation/);
+  assert.doesNotMatch(file('app.js'),/postMessage|contentWindow|stockcard\.js/);
+  assert.match(file('quote-card.js'),/https:\/\/www\.quotelinks\.com\/widgets\/stockcard\.js/);
+  assert.match(file('.github/workflows/build.yml'),/cp quote-card.html quote-card.js public/);
+  for(const name of ['quote-card.html','quote-card.js'])assert.ok(JSON.parse(file('package.json')).build.files.includes(name));
+});
