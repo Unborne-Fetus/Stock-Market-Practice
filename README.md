@@ -3,7 +3,7 @@
 Public, MIT-licensed classroom paper-trading simulator. All money is fictional. No brokerage accounts, real orders, borrowing, or investment recommendations.
 
 ## Student use
-The student workspace has three compact tabs: My money, Explore and Class. Start an experiment with a fictional USD balance, then practice fractional buys and sells manually. Automatic trading is temporarily disabled; existing saved experiments retain their holdings and cash. Market-data setup and practice controls are available under My money.
+The student workspace has three compact tabs: My money, Explore and Class. Start an experiment with a fictional USD balance, then practice fractional buys and sells manually. Automatic trading is temporarily disabled; existing saved experiments retain their holdings and cash. Prices refresh automatically. A completed session can be replaced by starting a new practice.
 
 - 30 calendar days; five-minute quote polling while the app is open. No background trades when closed and no invented historical trades.
 - Stocks, stock ETFs, bond ETFs and BTC/ETH; watchlist, market highlights, historical chart, experimental statistical projections and provider news.
@@ -11,7 +11,7 @@ The student workspace has three compact tabs: My money, Explore and Class. Start
 - No dividends, bond distributions or taxes are modeled; transaction fee and adverse slippage are illustrative.
 
 ## Market data
-The student app requires no login. US stocks, bond ETFs and news need a read-only Finnhub market-data key, entered each session. Stock candle history may require a paid provider entitlement; the external history link is a fallback, not a simulated quote. Crypto quotes and history use Coinbase Exchange public data. Quotes are polled, not exchange tick-streamed, and depend on provider coverage, CORS, rate limits and freshness. Never enter brokerage credentials. A teacher should check data licensing and provider age/usage requirements before classroom distribution.
+The student app requires no login or API key. Crypto prices and history use Coinbase Exchange public data. Stock and bond ETF prices, history, and news are loaded from a shared market snapshot. The separate Publish market prices workflow can refresh the snapshot every five minutes during US market hours, subject to GitHub scheduling and provider availability. The repository administrator must obtain a provider license allowing public redistribution, set the Actions secret FINNHUB_TOKEN, and set the repository variable MARKET_DATA_REDISTRIBUTION_APPROVED to true only after authorization. Until then stock prices and associated research data remain unavailable; no prices are fabricated. The secret never enters the student application or the published snapshot. Some provider plans omit history or news. Quotes show their source time and trading is disabled for stale quotes.
 
 ## Run locally
 Node.js 22 or later:
