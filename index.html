@@ -17,7 +17,7 @@ main{max-width:1080px;padding:0 14px 16px}header{padding:9px 0}h1{font-size:18px
 @media(max-width:760px){.layout{grid-template-columns:1fr}#page-trade .layout>.stack:last-child{grid-row:1}#page-trade .layout>.stack:first-child{grid-row:2}main{padding:0 10px 12px}.tabs button{font-size:13px;padding:7px 8px}.metric{padding:7px 9px}#page-trade .connection-strip{order:3}}
 
 /* Native hash navigation remains usable without market scripts. */
-.tabs a{display:block;text-decoration:none;white-space:nowrap;font-weight:600;padding:7px 10px;border:1px solid transparent;border-radius:3px;color:var(--muted)}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg)}.page{scroll-margin-top:48px}.tabs a{display:block;text-decoration:none;white-space:nowrap;font-weight:600;padding:7px 10px;border:1px solid transparent;border-radius:3px;color:var(--muted)}
 .tabs a:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
 .tabs a:hover{border-color:var(--line)}
 .page{display:none}
@@ -26,7 +26,7 @@ main:not(:has(.page:target)) #tab-trade,main:has(#page-trade:target) #tab-trade,
 /* Older browsers without :has still get all panels, and native links jump to them. */
 @supports not selector(:has(*)){.page{display:block}}
 @media(max-width:760px){.tabs a{font-size:13px;padding:7px 8px}}
-</style><script src="app.js?v=20261209-nav2" defer></script></head>
+</style><script src="app.js?v=20261209-nav3" defer></script></head>
 <body><main>
 <header><div><h1>Stock Market Practice</h1><small>Learn with fictional money. No real orders.</small></div><div class="row"><span class="tag">Practice money</span><button id="theme">Dark mode</button></div></header>
 <div class="metrics" aria-label="Portfolio overview">
@@ -37,10 +37,10 @@ main:not(:has(.page:target)) #tab-trade,main:has(#page-trade:target) #tab-trade,
 </div>
 <nav class="tabs" role="tablist" aria-label="Practice workspace">
 <a href="#page-trade" role="tab" id="tab-trade" aria-controls="page-trade" aria-selected="true" data-tab="trade">My money</a>
-<a href="#page-market" role="tab" id="tab-market" aria-controls="page-market" aria-selected="false" tabindex="-1" data-tab="market">Explore</a>
-<a href="#page-bot" role="tab" id="tab-bot" aria-controls="page-bot" aria-selected="false" tabindex="-1" data-tab="bot">Auto mode</a>
-<a href="#page-class" role="tab" id="tab-class" aria-controls="page-class" aria-selected="false" tabindex="-1" data-tab="class">Class</a>
-<a href="#page-settings" role="tab" id="tab-settings" aria-controls="page-settings" aria-selected="false" tabindex="-1" data-tab="settings">Settings</a>
+<a href="#page-market" role="tab" id="tab-market" aria-controls="page-market" aria-selected="false" data-tab="market">Explore</a>
+<a href="#page-bot" role="tab" id="tab-bot" aria-controls="page-bot" aria-selected="false" data-tab="bot">Auto mode</a>
+<a href="#page-class" role="tab" id="tab-class" aria-controls="page-class" aria-selected="false" data-tab="class">Class</a>
+<a href="#page-settings" role="tab" id="tab-settings" aria-controls="page-settings" aria-selected="false" data-tab="settings">Settings</a>
 </nav>
 <div class="page" id="page-trade" role="tabpanel" aria-labelledby="tab-trade"><div class="layout">
 <div class="stack">
@@ -62,4 +62,4 @@ main:not(:has(.page:target)) #tab-trade,main:has(#page-trade:target) #tab-trade,
 <div class="page" id="page-class" role="tabpanel" aria-labelledby="tab-class"><div class="layout"><section><h2>Class results</h2><p id="classStatus" class="muted">Not sharing.</p><div class="scroll"><table><thead><tr><th>Name</th><th>Gain / loss</th><th>Days</th><th>Updated</th></tr></thead><tbody id="classRows"></tbody></table></div><button id="classRefresh" class="section-actions">Refresh class</button></section><section><h2>Join a class</h2><p>Enter your teacher's code and a first name or nickname.</p><div class="fields"><label class="wide">Class code<input id="classCode" placeholder="Your teacher’s code" maxlength="64" autocomplete="off"></label><details class="wide" id="class-advanced"><summary>Teacher setup (if needed)</summary><label>Class website<input id="classServer" type="url" placeholder="https://…" autocomplete="off"></label></details><label class="wide">Display name<input id="className" placeholder="First name or nickname" maxlength="24" autocomplete="off"></label></div><div class="row section-actions"><button class="primary" id="joinClass">Join class</button><button id="leaveClass">Leave class</button></div><p class="muted">Only your display name, fictional percentage return and elapsed days are shared. Results are self-reported and unranked.</p></section></div></div>
 <div class="page" id="page-settings" role="tabpanel" aria-labelledby="tab-settings"><div class="stack"><section><h2>Saved automatically</h2><p>Your progress stays on this device. No account needed.</p><p id="saved" class="muted"></p><small>Clearing browser data can erase your progress.</small></section><section><h2>Teacher / market setup</h2><p>Ask your teacher for a read-only market data key if stock prices are unavailable. Crypto prices use public data.</p><div class="row"><input id="key" type="password" autocomplete="off" placeholder="Market data key" aria-label="Finnhub market-data key"><button id="connect">Connect</button></div><small>Never enter a brokerage password. The key is not saved.</small></section><section><h2>Finish or start over</h2><p>End your 30-day practice early, or erase your current practice to start again.</p><div class="row"><button id="end">End practice</button><button id="reset">Start over</button></div></section></div></div>
 <footer class="footer">Educational use only · Price-only returns exclude dividends, bond distributions and taxes · Never enter brokerage credentials.</footer>
-</main><script src="class.js?v=20261209-nav2" defer></script></body></html>
+</main><script src="class.js?v=20261209-nav3" defer></script></body></html>
