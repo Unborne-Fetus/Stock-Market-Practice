@@ -1,0 +1,33 @@
+# Stock Market Practice
+
+Public, MIT-licensed classroom paper-trading simulator. All money is fictional. No brokerage accounts, real orders, borrowing, or investment recommendations.
+
+## Student use
+Manual trading is the default. Start an experiment with any fictional USD balance, then simulate fractional buys and sells. Optional bots use fixed allocations: adjustable volatile/steady, three-fund, single-asset and equal-weight. Bot schedules: initial allocation, daily or weekly rebalance. This is an educational allocation simulator, not a market-beating algorithm.
+
+- 30 calendar days; five-minute quote polling while the app is open. No background trades when closed and no invented historical trades.
+- Stocks, stock ETFs, bond ETFs and BTC/ETH; watchlist, market highlights, historical chart, experimental statistical projections and provider news.
+- Dark/light theme; local browser storage, JSON backup and CSV trade export. Desktop additionally writes experiment.json in the Electron user-data directory.
+- No dividends, bond distributions or taxes are modeled; transaction fee and adverse slippage are illustrative.
+
+## Market data
+The student app requires no login. US stocks, bond ETFs and news need a read-only Finnhub market-data key, entered each session. Stock candle history may require a paid provider entitlement; the external history link is a fallback, not a simulated quote. Crypto quotes and history use Coinbase Exchange public data. Quotes are polled, not exchange tick-streamed, and depend on provider coverage, CORS, rate limits and freshness. Never enter brokerage credentials. A teacher should check data licensing and provider age/usage requirements before classroom distribution.
+
+## Run locally
+Node.js 22 or later:
+- Web: `npm start` then open http://localhost:8080.
+- Desktop development: `npm install` then `npm run desktop`.
+- Windows executable: `npm install` then `npm run build -- --publish never`. Output: dist/Stock-Market-Practice.exe.
+- Tests: `npm test`.
+
+GitHub Actions builds a portable Windows executable as a downloadable workflow artifact. For public web hosting, configure repository Settings > Pages > Source: GitHub Actions. The static web build does not itself host class data. An unsigned EXE may trigger Windows warnings; a teacher or administrator should review it before classroom deployment.
+
+## Class mode (teacher-hosted, optional)
+One private class per server. The teacher supplies a random class code (at least 16 characters, letters/numbers/underscore/hyphen) via CLASS_CODE, then runs the Node server. Use HTTPS through a teacher-controlled reverse proxy for remote students. Set HOST=0.0.0.0 only if the hosting configuration requires it. Set CLASS_WEB_ORIGIN to the exact permitted web origin for cross-origin hosting, and CLASS_ALLOW_DESKTOP=1 only if allowing desktop clients. Use a distinct CLASS_DATA_FILE for each class. Do not commit the class code or data file.
+
+Students can choose a first name or nickname, enter the private class code, and optionally the server origin. Sharing requires confirmation. Members see display names, self-reported simulated percentage returns, elapsed days and last update only. No rankings, emails, real names required, actual balances, or trade details. Members can leave and delete their entry. Entries expire after 35 days without updates. Teacher should use school-approved hosting and obtain necessary permission. Scores are not tamper-proof; do not use for grading or prizes.
+
+The public website never provides a public classroom directory. Class mode will not work until a teacher deploys a server. For production, configure TLS, separate class files, school-approved privacy and retention settings, and infrastructure-level abuse protection.
+
+## Educational limitations
+A short experiment cannot establish that any strategy consistently works. Historical projections extrapolate observed daily log returns; they are not calibrated forecasts. Educational watchlist examples are not advice. All asset categories can lose fictional value.
