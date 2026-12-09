@@ -31,7 +31,12 @@ jobs:
           fi
       - name: Collect approved market snapshot
         if: steps.provider.outputs.ready == 'true'
-        run: node scripts/market-data.cjs "$RUNNER_TEMP/market.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/market.json?ref=market-data" --jq .content | base64 -d > "$RUNNER_TEMP/previous-market.json" || true
+          node scripts/market-data.cjs "$RUNNER_TEMP/market.json" "$RUNNER_TEMP/previous-market.json"
       - name: Publish data without rebuilding applications
         if: steps.provider.outputs.ready == 'true'
         env:
