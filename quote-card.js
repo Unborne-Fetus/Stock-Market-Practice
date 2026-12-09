@@ -1,6 +1,6 @@
 'use strict';
 // This document is loaded only in a sandbox without same-origin access.
-// Use the vendor's official compact embed; do not read or relay its prices.
+// Use the vendor's official full quote-and-chart embed; do not read or relay its prices.
 const params=new URLSearchParams(location.search);
 const symbol=params.get('symbol')||'';
 if(/^[A-Z][A-Z0-9]{0,5}(?:\.[A-Z0-9]{1,3})?$/.test(symbol)){
@@ -8,7 +8,8 @@ if(/^[A-Z][A-Z0-9]{0,5}(?:\.[A-Z0-9]{1,3})?$/.test(symbol)){
   const card=document.createElement('div');
   card.className='ql-stockcard';
   card.dataset.symbol=symbol;
-  card.dataset.size='compact';
+  card.dataset.size='full';
+  card.dataset.range='1m';
   card.dataset.theme=params.get('theme')==='dark'?'dark':'light';
   const quote=document.createElement('a');
   quote.href='https://www.quotelinks.com/'+(fund?'etfs/':'stocks/')+symbol.toLowerCase()+'.html';

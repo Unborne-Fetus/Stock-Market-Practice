@@ -53,3 +53,13 @@ test('the third-party embed is isolated and packaged in the student entry points
   assert.match(file('.github/workflows/build.yml'),/cp quote-card.html quote-card.js public/);
   for(const name of ['quote-card.html','quote-card.js'])assert.ok(JSON.parse(file('package.json')).build.files.includes(name));
 });
+
+test('Explore places the provider price inside its full chart with no separate card heading',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  const widget=fs.readFileSync(path.join(__dirname,'..','quote-card.js'),'utf8');
+  assert.doesNotMatch(html,/<strong>Last close<\/strong>/);
+  assert.match(html,/class="chart-section"><h2>Price over time/);
+  assert.match(html,/chart-section:has\(#backup-quote:not\(\[hidden\]\)\) \.native-chart/);
+  assert.match(widget,/card\.dataset\.size='full'/);
+  assert.match(widget,/card\.dataset\.range='1m'/);
+});
