@@ -1,0 +1,5 @@
+const {app,BrowserWindow,ipcMain,shell}=require('electron');const fs=require('node:fs/promises');const path=require('node:path');
+const savePath=()=>path.join(app.getPath('userData'),'experiment.json');
+ipcMain.handle('save-local',async(e,data)=>{if(typeof data!=='string'||Buffer.byteLength(data)>10*1024*1024)throw Error('Invalid save');JSON.parse(data);let p=savePath();await fs.mkdir(path.dirname(p),{recursive:true});await fs.writeFile(p+'.tmp',data);await fs.rename(p+'.tmp',p);return true});
+ipcMain.handle('load-local',async()=>{try{return await fs.readFile(savePath(),'utf8')}catch(e){if(e.code==='ENOENT')return null;throw e}});
+app.whenReady().then(()=>{let w=new BrowserWindow({width:1150,height:850,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});w.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))shell.openExternal(url);return {action:'deny'}});w.webContents.on('will-navigate',(e,url)=>{if(url!==w.webContents.getURL())e.preventDefault()});w.loadFile('index.html')});app.on('window-all-closed',()=>app.quit());
