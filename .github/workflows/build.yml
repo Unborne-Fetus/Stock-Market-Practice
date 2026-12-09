@@ -6,6 +6,7 @@ on:
       - 'index.html'
       - 'app.js'
       - 'class.js'
+      - 'news-ticker.js'
       - 'server.cjs'
       - 'test/**'
       - 'package.json'
@@ -32,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check app.js && node --check class.js && node --check server.cjs
+      - run: node --check app.js && node --check class.js && node --check news-ticker.js && node --check server.cjs
       - run: node --test
       - uses: actions/configure-pages@v5
       - name: Prepare versioned web files
@@ -42,9 +43,11 @@ jobs:
           version="${GITHUB_SHA:0:12}"
           cp app.js "public/app-${version}.js"
           cp class.js "public/class-${version}.js"
-          sed -E "s@src=\"app\.js(\?[^\"]*)?\"@src=\"app-${version}.js\"@g; s@src=\"class\.js(\?[^\"]*)?\"@src=\"class-${version}.js\"@g; s@</footer>@ · Web build ${version}</footer>@" index.html > public/index.html
+          cp news-ticker.js "public/news-ticker-${version}.js"
+          sed -E "s@src=\"app\.js(\?[^\"]*)?\"@src=\"app-${version}.js\"@g; s@src=\"class\.js(\?[^\"]*)?\"@src=\"class-${version}.js\"@g; s@src=\"news-ticker\.js(\?[^\"]*)?\"@src=\"news-ticker-${version}.js\"@g; s@</footer>@ · Web build ${version}</footer>@" index.html > public/index.html
           grep -Fq "app-${version}.js" public/index.html
           grep -Fq "class-${version}.js" public/index.html
+          grep -Fq "news-ticker-${version}.js" public/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

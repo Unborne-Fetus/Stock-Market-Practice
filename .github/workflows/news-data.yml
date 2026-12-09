@@ -1,0 +1,42 @@
+name: Publish stock news
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/news-data.cjs'
+      - '.github/workflows/news-data.yml'
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+concurrency:
+  # Stock prices and news share a publishing branch; serialize their writes.
+  group: stock-practice-market-data
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect real stock-market articles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/news.json?ref=market-data" --jq .content | base64 -d > "$RUNNER_TEMP/previous-news.json" || true
+          node scripts/news-data.cjs "$RUNNER_TEMP/news.json" "$RUNNER_TEMP/previous-news.json"
+      - name: Publish student news bulletins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if cmp -s "$RUNNER_TEMP/news.json" "$RUNNER_TEMP/previous-news.json"; then
+            exit 0
+          fi
+          old_sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/news.json?ref=market-data" --jq .sha 2>/dev/null || true)
+          python3 -c 'import base64,json,sys; p={"message":"Update stock news bulletins","branch":"market-data","content":base64.b64encode(open(sys.argv[1],"rb").read()).decode()}; p.update({"sha":sys.argv[2]} if sys.argv[2] else {}); print(json.dumps(p))' "$RUNNER_TEMP/news.json" "$old_sha" | gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/news.json" --input - --silent

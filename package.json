@@ -20,6 +20,7 @@
       "index.html",
       "app.js",
       "class.js",
+      "news-ticker.js",
       "desktop.cjs",
       "preload.cjs",
       "package.json"

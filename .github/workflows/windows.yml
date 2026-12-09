@@ -6,6 +6,7 @@ on:
       - 'index.html'
       - 'app.js'
       - 'class.js'
+      - 'news-ticker.js'
       - 'desktop.cjs'
       - 'preload.cjs'
       - 'package.json'
@@ -26,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check app.js && node --check class.js && node --check desktop.cjs && node --check preload.cjs
+      - run: node --check app.js && node --check class.js && node --check news-ticker.js && node --check desktop.cjs && node --check preload.cjs
         shell: bash
       - run: node --test
       - run: npm install --no-audit --no-fund
