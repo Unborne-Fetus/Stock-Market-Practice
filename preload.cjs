@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('desktop',{save:data=>ipcRenderer.invoke('save-local',data),load:()=>ipcRenderer.invoke('load-local')});
