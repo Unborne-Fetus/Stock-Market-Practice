@@ -3,11 +3,11 @@
 Public, MIT-licensed classroom paper-trading simulator. All money is fictional. No brokerage accounts, real orders, borrowing, or investment recommendations.
 
 ## Student use
-Manual trading is the default. Start an experiment with any fictional USD balance, then simulate fractional buys and sells. Optional bots use fixed allocations: adjustable volatile/steady, three-fund, single-asset and equal-weight. Bot schedules: initial allocation, daily or weekly rebalance. This is an educational allocation simulator, not a market-beating algorithm.
+Manual trading is the default. The student workspace has five compact tabs: My money, Explore, Auto mode, Class, and Settings. Start an experiment with any fictional USD balance, then simulate fractional buys and sells. Optional bots use fixed allocations: adjustable volatile/steady, three-fund, single-asset and equal-weight. Bot schedules: initial allocation, daily or weekly rebalance. This is an educational allocation simulator, not a market-beating algorithm.
 
 - 30 calendar days; five-minute quote polling while the app is open. No background trades when closed and no invented historical trades.
 - Stocks, stock ETFs, bond ETFs and BTC/ETH; watchlist, market highlights, historical chart, experimental statistical projections and provider news.
-- Dark/light theme; local browser storage, JSON backup and CSV trade export. Desktop additionally writes experiment.json in the Electron user-data directory.
+- Dark/light theme; automatic local browser storage without a sign-in. Desktop additionally writes experiment.json in the Electron user-data directory.
 - No dividends, bond distributions or taxes are modeled; transaction fee and adverse slippage are illustrative.
 
 ## Market data
@@ -20,7 +20,7 @@ Node.js 22 or later:
 - Windows executable: `npm install` then `npm run build -- --publish never`. Output: dist/Stock-Market-Practice.exe.
 - Tests: `npm test`.
 
-GitHub Actions builds a portable Windows executable as a downloadable workflow artifact. For public web hosting, configure repository Settings > Pages > Source: GitHub Actions. The static web build does not itself host class data. An unsigned EXE may trigger Windows warnings; a teacher or administrator should review it before classroom deployment.
+Independent GitHub Actions workflows build the web site and a portable Windows executable as a downloadable workflow artifact. For public web hosting, configure repository Settings > Pages > Source: GitHub Actions. The static web build does not itself host class data. An unsigned EXE may trigger Windows warnings; a teacher or administrator should review it before classroom deployment.
 
 ## Class mode (teacher-hosted, optional)
 One private class per server. The teacher supplies a random class code (at least 16 characters, letters/numbers/underscore/hyphen) via CLASS_CODE, then runs the Node server. Use HTTPS through a teacher-controlled reverse proxy for remote students. Set HOST=0.0.0.0 only if the hosting configuration requires it. Set CLASS_WEB_ORIGIN to the exact permitted web origin for cross-origin hosting, and CLASS_ALLOW_DESKTOP=1 only if allowing desktop clients. Use a distinct CLASS_DATA_FILE for each class. Do not commit the class code or data file.
