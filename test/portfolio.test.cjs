@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8').replace(/\nboot\(\);\s*$/,'');
-function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={quoteLabel,cfg,validate,order,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
+function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={K,matchingAssets,stockQuote,quoteLabel,cfg,validate,order,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
 const config={style:'manual',ratio:80,mono:'BTC',auto:'hold'};
 function state(){return {initial:1000,cash:1000,start:Date.now(),config,holdings:{},last:{},trades:[],history:[]}}
 test('manual mode is the only default and auto execution is absent',()=>{const e=engine();assert.equal(e.cfg().style,'manual');assert.doesNotMatch(source,/\bfunction rebalance\s*\(|\brebalance\s*\(\s*\)/);});
@@ -19,3 +19,6 @@ test('quote labels distinguish possibly delayed stocks, crypto, old and unavaila
   assert.equal(e.quoteLabel('KO',{...x,time:now-900001},now),'Last known price');
   assert.equal(e.quoteLabel('KO',undefined,now),'No quote');
 });
+
+test('expanded catalog is searchable and covers eight categories',()=>{let e=engine();assert.equal(e.K.length,60);assert.ok(e.matchingAssets('coca-cola').includes('KO'));assert.ok(e.matchingAssets('','Healthcare').includes('JNJ'));assert.equal(e.matchingAssets('','Crypto').length,2);assert.equal(e.matchingAssets('zz-not-an-asset').length,0)});
+test('empty market feed never produces fabricated quotes',()=>{let e=engine();assert.throws(()=>e.stockQuote({quotes:{}},'KO'),/Price unavailable/);let x=e.stockQuote({quotes:{KO:{price:10,time:Date.now(),change:1}}},'KO');assert.equal(x.price,10)});
