@@ -57,6 +57,7 @@
     refresh();
   }
   if(typeof module!=='undefined')module.exports={validArticles};
+  if(typeof window!=='undefined')window.StockNews={validArticles};
   if(typeof document!=='undefined'){
     const root=document.getElementById('news-ticker');if(root)initTicker(root);
   }

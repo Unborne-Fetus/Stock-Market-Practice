@@ -22,7 +22,7 @@ main{max-width:1080px;padding:0 14px 16px}header{padding:9px 0}h1{font-size:18px
 .tabs a:hover{border-color:var(--line)}
 .page{display:none}
 .page:target,main:not(:has(.page:target)):not(:has(#page-congress:target)) #page-trade,main:has(#page-congress:target) #page-market{display:block}
-main:not(:has(.page:target)):not(:has(#page-congress:target)) #tab-trade,main:has(#page-trade:target) #tab-trade,main:has(#page-market:target) #tab-market,main:has(#page-class:target) #tab-class,main:has(#page-congress:target) #tab-market{background:var(--fg);color:var(--bg)}
+main:not(:has(.page:target)):not(:has(#page-congress:target)) #tab-trade,main:has(#page-trade:target) #tab-trade,main:has(#page-market:target) #tab-market,main:has(#page-crypto:target) #tab-crypto,main:has(#page-bonds:target) #tab-bonds,main:has(#page-class:target) #tab-class,main:has(#page-congress:target) #tab-market{background:var(--fg);color:var(--bg)}
 /* Older browsers without :has still get all panels, and native links jump to them. */
 @supports not selector(:has(*)){.page{display:block}}
 @media(max-width:760px){.tabs a{font-size:13px;padding:7px 8px}}
@@ -41,7 +41,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 .history-moves{margin:6px 0 8px}.history-moves .notice{margin:6px 0}.history-move-list{display:flex;gap:6px;overflow:auto;margin:6px -1px;padding:2px 2px 6px}.history-move-list button{white-space:nowrap;font-size:12px;min-height:32px}.history-move-list button[aria-pressed=true]{background:var(--fg);color:var(--bg)}.history-marker{cursor:pointer}.history-marker circle{stroke:var(--bg);stroke-width:2}.history-marker.selected circle{stroke:var(--fg);stroke-width:3}.history-move-note{overflow-wrap:anywhere}.history-move-note a{display:inline-block;margin-top:2px;font-size:12px}
 
 /* Explore and reported activity */
-#page-market .layout{grid-template-areas:"invest research"}
+.asset-workspace .layout{grid-template-areas:"invest research"}
 .investment-stack{grid-area:invest}.research-stack{grid-area:research}#browse-stocks{display:none}
 .chart-refresh{align-self:end}
 #stock-research,#stock-picker,#congress-details{scroll-margin-top:58px}
@@ -54,6 +54,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 .chart-trace{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .chart-gain{stroke:var(--up)}.chart-loss{stroke:var(--down)}.chart-flat,.chart-benchmark{stroke:var(--muted)}.chart-benchmark{stroke-dasharray:4 4}
 .chart-legend{display:flex;flex-wrap:wrap;gap:2px 12px;margin:0 0 5px}.chart-legend .up,.chart-legend .down{font-weight:650}
+.stock-bot-stats{gap:5px 14px}.stock-bot-stats strong.up{color:var(--up)}.stock-bot-stats strong.down{color:var(--down)}
 .holding-change-line{display:inline-block;width:24px;height:14px;margin:0 0 0 4px;border:0;vertical-align:middle}
 .holdings-table th{white-space:normal}
 #holdings tr:has(.holding-trigger):hover,#holdings tr:focus-within{background:var(--panel)}
@@ -69,14 +70,14 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
   header{padding:10px 0;gap:7px}.header-actions .tag{display:none}
   header h1{font-size:clamp(16px,4.2vw,20px)}.news-ticker{padding:3px 8px;gap:5px;border-radius:7px}.news-label{margin:0}
   #news-link{-webkit-line-clamp:2;font-size:13px}#news-source{line-height:1.25}#news-pause{min-height:44px}
-  .tabs{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;padding:6px max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-top:1px solid var(--line);border-bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow:visible;box-shadow:0 -2px 12px #00000012}
-  .tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;text-align:center;font-size:14px;border-radius:8px}
+  .tabs{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;padding:6px max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-top:1px solid var(--line);border-bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;overflow:visible;box-shadow:0 -2px 12px #00000012}
+  .tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 2px;text-align:center;font-size:clamp(11px,3.6vw,14px);white-space:normal;line-height:1.15;border-radius:8px}
   .page,#stock-research,#stock-picker,#congress-details{scroll-margin-top:10px;scroll-margin-bottom:78px}
-  main:has(#page-market:target) .metrics,main:has(#page-class:target) .metrics,main:has(#page-congress:target) .metrics{display:none}
+  main:has(#page-market:target) .metrics,main:has(#page-crypto:target) .metrics,main:has(#page-bonds:target) .metrics,main:has(#page-class:target) .metrics,main:has(#page-congress:target) .metrics{display:none}
   .page{padding-top:10px}.layout{gap:10px}section{padding:11px;border-radius:9px}h2{font-size:17px}small,.muted{font-size:13px}
   button,#quotes button,.history-move-list button{min-height:44px}input,select,label input,label select{font-size:16px;min-height:44px}
   .fields{gap:9px}label{font-size:13px}
-  #page-market .layout{grid-template-areas:"research" "invest";grid-template-columns:minmax(0,1fr)}
+  .asset-workspace .layout{grid-template-areas:"research" "invest";grid-template-columns:minmax(0,1fr)}
   #browse-stocks{display:inline-flex;align-items:center}
   .chart-section .section-actions{gap:6px}
   .chart-section [aria-controls="congress-details"]{flex:1 1 100%}
@@ -152,6 +153,8 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <nav class="tabs" role="tablist" aria-label="Practice workspace">
 <a href="#page-trade" role="tab" id="tab-trade" aria-controls="page-trade" aria-selected="true" data-tab="trade">My money</a>
 <a href="#page-market" role="tab" id="tab-market" aria-controls="page-market" aria-selected="false" data-tab="market">Explore</a>
+<a href="#page-crypto" role="tab" id="tab-crypto" aria-controls="page-crypto" aria-selected="false" data-tab="crypto">Crypto</a>
+<a href="#page-bonds" role="tab" id="tab-bonds" aria-controls="page-bonds" aria-selected="false" data-tab="bonds">Bonds</a>
 <a href="#page-class" role="tab" id="tab-class" aria-controls="page-class" aria-selected="false" data-tab="class">Class</a>
 </nav>
 <div class="page" id="page-trade" role="tabpanel" aria-labelledby="tab-trade"><div class="layout">
@@ -159,13 +162,25 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <section><div class="section-head"><h2>My investments</h2><span id="session" class="muted"></span></div>
 <p id="portfolio-chart-caption" class="muted" aria-live="polite">Total portfolio value</p><svg id="chart" viewBox="0 0 900 160" role="img" aria-label="Observed portfolio value. Rising sections are green; falling sections are red; flat sections are gray. Dashed gray is the S&amp;P 500."></svg><small class="chart-legend"><span class="up">↑ Gain</span><span class="down">↓ Loss</span><span>→ No change</span><span id="portfolio-benchmark">┄ S&amp;P 500</span></small><details><summary>Compare my results</summary><div class="substats"><span>S&amp;P 500 change <strong id="bench">—</strong></span><span>Largest drop from a peak <strong id="drawdown">—</strong></span></div><small>Shows how your fictional account compares with the broad stock market.</small></details>
 <p id="holding-performance-hint" class="muted" hidden>Hover or tap an investment to preview its price history. “Paid” includes fees for the units you still own.</p><div class="scroll"><table class="holdings-table"><thead><tr><th>Investment</th><th>Shares / units</th><th>Paid</th><th>Worth now</th></tr></thead><tbody id="holdings"></tbody></table></div><div id="holding-performance" role="tooltip" hidden></div><div class="section-actions"><button type="button" id="reset-practice" hidden>Reset practice…</button></div></section>
+<section class="stock-bot" aria-labelledby="stock-bot-heading">
+<div class="section-head"><h2 id="stock-bot-heading">Stock Bot</h2><span class="muted">Practice only</span></div>
+<p class="muted">Compare with a separate bot. It never changes your investments or sends real orders.</p>
+<div class="fields"><label>Bot plan<select id="bot-plan"><option value="three">Three-fund mix</option><option value="equal">Equal-weight mix</option><option value="hold">Keep copied holdings</option></select></label><label>Adjust when open<select id="bot-cadence"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="once">Once, then hold</option></select></label></div>
+<div class="row section-actions"><button type="button" class="primary" id="bot-start" disabled>Start Stock Bot</button><button type="button" id="bot-stop" hidden>Stop bot</button></div>
+<p class="muted" id="bot-plan-explanation"></p><p class="muted" id="bot-status" role="status">Start a practice first.</p>
+<div id="bot-results" hidden><small id="bot-plan-label"></small>
+<div class="substats stock-bot-stats"><span>Both started at <strong id="bot-opening"></strong></span><span>Bot worth <strong id="bot-balance"></strong></span><span>Bot cash <strong id="bot-cash"></strong></span><span>Bot gain/loss <strong id="bot-return"></strong></span><span>Your gain/loss since bot start <strong id="bot-user-return"></strong></span></div>
+<details id="bot-context" hidden><summary>What the bot checked</summary><p class="muted" id="bot-evidence-stamp"></p><div class="scroll"><table><thead><tr><th>Asset</th><th>Price</th><th>Reported at</th><th>Recent change</th><th>Check</th></tr></thead><tbody id="bot-context-rows"></tbody></table></div><p id="bot-news-empty" class="muted">No matching recent headlines in the news feed.</p><ul id="bot-news-list"></ul></details>
+<details><summary>Bot investments</summary><div class="scroll"><table><thead><tr><th>Investment</th><th>Shares / units</th><th>Worth</th></tr></thead><tbody id="bot-holdings"></tbody></table></div></details>
+<details><summary>Bot trade log</summary><div class="scroll trade-scroll"><table><thead><tr><th>Date</th><th>Action</th><th>Asset</th><th>Amount</th><th>Fee</th><th>Quote time</th><th>Reason</th></tr></thead><tbody id="bot-trades"></tbody></table></div></details></div>
+</section>
 <section class="activity"><details><summary>Recent activity</summary><div class="scroll trade-scroll"><table><thead><tr><th>When</th><th>Action</th><th>Investment</th><th>Amount</th></tr></thead><tbody id="trades"></tbody></table></div></details></section>
 </div><div class="stack">
 <section id="experiment-panel"><div class="section-head"><h2>Start practicing</h2></div><div class="fields"><label class="wide">Starting money ($)<input id="capital" type="number" min="1" max="100000000" step=".01" value="1000"></label></div><div class="row section-actions"><button class="primary" id="start">Start 30-day experiment</button></div><p class="muted" id="experiment-hint">Start with a fictional balance, then practice placing orders.</p></section>
 <section><div class="section-head"><h2>Buy or sell</h2><button type="button" data-open="market">Explore</button></div><div class="fields"><label class="wide">Asset<select id="symbol"></select></label><label class="wide">Amount ($)<input id="dollars" type="number" inputmode="decimal" min=".01" step=".01" value="25"></label></div><div class="order-actions section-actions" role="group" aria-label="Practice order"><button type="button" class="trade-buy" id="trade" disabled>Practice buy</button><button type="button" class="trade-sell" id="sell-trade" disabled>Practice sell</button></div><p id="order-balance" class="muted"></p><p id="order-description" class="muted"></p><p class="muted" id="order-quote">Choose an asset to see its quote.</p><small>Orders use fictional money, a 0.1% fee and 0.05% adverse slippage.</small></section>
 <section class="connection-strip"><div class="row"><span id="connection-summary" class="muted">Loading market prices…</span><span class="spacer"></span><button id="refresh">Refresh</button></div><p id="status" role="status" class="muted"></p></section>
 </div></div></div>
-<div class="page" id="page-market" role="tabpanel" aria-labelledby="tab-market"><div class="layout">
+<div class="page" id="page-market" role="tabpanel" aria-labelledby="tab-market"><div id="asset-workspace" class="asset-workspace"><div class="layout">
 <div class="stack research-stack"><section class="chart-section" id="stock-research"><div class="section-head"><h2>Price over time</h2><button type="button" id="browse-stocks" aria-controls="stock-picker">Find a stock</button></div><div class="fields section-actions"><label class="wide">Asset<select id="historySymbol"></select></label><label class="native-chart">Period<select id="period"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="180">180 days</option><option value="365" data-stock-only>1 year</option><option value="1095" data-stock-only>3 years</option><option value="1825" data-stock-only>5 years</option></select></label><div class="native-chart chart-refresh"><button id="history" class="full">Refresh chart</button></div></div><p id="research-description" class="muted"></p><div class="research-quote" aria-live="polite"><strong id="research-price">—</strong><span id="research-change"></span></div><p id="research-asof" class="muted"></p><div class="native-chart"><p id="historyStatus" class="muted"></p><svg id="historyChart" viewBox="0 0 900 160" role="img" aria-label="Historical price chart. Rising sections are green; falling sections are red; flat sections are gray."></svg><small class="chart-legend"><span class="up">↑ Gain</span><span class="down">↓ Loss</span><span>→ No change</span></small>
 <section id="history-moves" class="history-moves" aria-labelledby="moves-heading" hidden>
 <div class="section-head"><h3 id="moves-heading">What moved this stock?</h3><span class="muted" id="history-move-summary"></span></div>
@@ -175,7 +190,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <button type="button" id="history-move-toggle" aria-controls="history-move-list" aria-expanded="false" hidden>Show all dates</button>
 </section>
 <details><summary>Daily prices</summary><div class="scroll history-scroll"><table><thead><tr><th>Date</th><th>Price</th></tr></thead><tbody id="historyRows"></tbody></table></div></details></div><div class="row section-actions"><a id="historyLink" target="_blank" rel="noopener noreferrer">More price history</a><button type="button" id="use-asset">Buy or sell this asset</button><button type="button" id="open-congress" aria-controls="congress-details">View congressional trades</button></div></section><section class="forecast-section"><h2>What might happen?</h2><p id="forecast" class="muted">Load history to calculate a historical model.</p><small>An example based on past prices, not a promise.</small></section></div>
-<div class="stack investment-stack" id="stock-picker"><section><div class="section-head"><h2>Investments</h2><span class="muted" id="asset-count"></span></div><div class="fields market-filters"><label>Search<input id="asset-search" type="search" placeholder="Name or symbol"></label><label>Category<select id="asset-category"><option>All</option><option>Technology</option><option>Consumer</option><option>Finance</option><option>Healthcare</option><option>Energy</option><option>Industry</option><option>Funds</option><option>Bonds</option><option>Crypto</option></select></label></div><p id="highlights" class="notice">Refresh data to see observed daily moves.</p><small>Real reported prices, with source times. Prices may be delayed; after close, practice uses the last reported price.</small><div class="scroll asset-list"><table><thead><tr><th>Investment</th><th>Quote</th><th>Change</th></tr></thead><tbody id="quotes"></tbody></table></div></section>
+<div class="stack investment-stack" id="stock-picker"><section><div class="section-head"><h2 id="asset-panel-heading">Stocks and funds</h2><span class="muted" id="asset-count"></span></div><div class="fields market-filters"><label>Search<input id="asset-search" type="search" placeholder="Name or symbol"></label><label id="asset-category-label">Category<select id="asset-category"><option>All</option><option>Technology</option><option>Consumer</option><option>Finance</option><option>Healthcare</option><option>Energy</option><option>Industry</option><option>Funds</option></select></label></div><p id="highlights" class="notice">Refresh data to see observed daily moves.</p><small>Real reported prices, with source times. Prices may be delayed; after close, practice uses the last reported price.</small><div class="scroll asset-list"><table><thead><tr><th>Investment</th><th>Quote</th><th>Change</th></tr></thead><tbody id="quotes"></tbody></table></div></section>
 </div>
 </div>
 <div id="page-congress" aria-hidden="true"></div><details class="congress-details" id="congress-details"><summary id="congress-summary">Reported congressional trades</summary><section aria-labelledby="congress-heading">
@@ -189,7 +204,9 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <div id="congress-pages" class="row congress-page-controls" hidden><button type="button" id="congress-prev">Previous</button><span id="congress-page-info" class="muted"></span><button type="button" id="congress-next">Next</button></div>
 <p class="row congress-sources"><a href="https://disclosures-clerk.house.gov/FinancialDisclosure/ViewSearch" target="_blank" rel="noopener noreferrer">All House filings</a> <span aria-hidden="true">·</span> <a href="https://efdsearch.senate.gov/search/home/" target="_blank" rel="noopener noreferrer">Search Senate filings</a></p>
 </section></details>
-</div>
+</div></div>
+<div class="page" id="page-crypto" role="tabpanel" aria-labelledby="tab-crypto"><noscript>Enable JavaScript to view crypto prices.</noscript></div>
+<div class="page" id="page-bonds" role="tabpanel" aria-labelledby="tab-bonds"><noscript>Enable JavaScript to view bond fund prices.</noscript></div>
 <div class="page" id="page-class" role="tabpanel" aria-labelledby="tab-class"><div class="layout">
 <section><h2>Class results</h2><p id="classStatus" role="status" class="muted">Join a class to see results.</p>
 <div class="scroll"><table><thead><tr><th>Student</th><th>Gain / loss</th><th>Days</th></tr></thead><tbody id="classRows"></tbody></table></div>

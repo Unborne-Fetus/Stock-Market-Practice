@@ -18,14 +18,234 @@ function quoteLabel(k,x,now=Date.now()){
   return cryptoAsset(k)?'Latest from Coinbase':'May be delayed';
 }
 const recentReference=(x,now=Date.now())=>num(x?.time)&&x.time>0&&now-x.time>=-60000&&now-x.time<=5*DAY;
-function eligible(k){let x=q[k];if(!x||!num(x.price)||x.price<=0)return false;if(!cryptoAsset(k)&&x.reference===true&&['IEX HIST','Yahoo Finance'].includes(x.source))return recentReference(x);return freshQuoteTime(x.time)&&(cryptoAsset(k)||openMarket())}
+function eligible(k,now=Date.now()){let x=q[k];if(!x||!num(x.price)||x.price<=0)return false;if(!cryptoAsset(k)&&x.reference===true&&['IEX HIST','Yahoo Finance'].includes(x.source))return recentReference(x,now);return freshQuoteTime(x.time,now)&&(cryptoAsset(k)||openMarket())}
 function value(){if(!s)return NaN;if(s.ended)return s.history.at(-1)?.value??s.initial;let v=s.cash;for(let [k,n] of Object.entries(s.holdings)){if(!n)continue;let p=(q[k]||s.last[k])?.price;if(!num(p))return NaN;v+=n*p}return v}
 function save(){const data=JSON.stringify({version:1,theme,state:s});try{localStorage.setItem(STORE,data);$('saved').textContent='Saved locally '+new Date().toLocaleTimeString()}catch(e){$('saved').textContent='Could not save on this device. Check browser storage.'}if(window.desktop?.save)queue=queue.catch(()=>{}).then(()=>window.desktop.save(data)).catch(e=>{$('saved').textContent='File save failed: '+e.message})}
 function validate(d){if(d?.version!==1||!['light','dark'].includes(d.theme))throw Error('Invalid backup');let x=d.state;if(x===null)return d;if(!x||!num(x.initial)||x.initial<1||x.initial>1e8||!num(x.cash)||x.cash<0||!num(x.start)||!x.config||!['ratio','three','mono','equal','manual'].includes(x.config.style)||!K.includes(x.config.mono)||!num(x.config.ratio)||x.config.ratio<0||x.config.ratio>100||!['hold','daily','weekly'].includes(x.config.auto)||!Array.isArray(x.trades)||!Array.isArray(x.history)||!x.holdings||!x.last)throw Error('Invalid portfolio');for(let [k,n] of Object.entries(x.holdings))if(!K.includes(k)||!num(n)||n<0)throw Error('Invalid holding');for(let [k,v] of Object.entries(x.last))if(!K.includes(k)||!num(v.price)||v.price<=0||!num(v.time))throw Error('Invalid quote');if(x.history.some(z=>!num(z.time)||!num(z.value)||z.value<0)||x.trades.some(z=>!K.includes(z.symbol)||!num(z.qty)||!num(z.fill)||!num(z.fee)||!num(z.time)||!['buy','sell'].includes(z.side)))throw Error('Invalid history');return d}
-function load(d){d=validate(d);s=d.state;theme=d.theme;document.documentElement.classList.toggle('dark',theme==='dark');$('theme').textContent=theme==='dark'?'Light mode':'Dark mode';if(s){$('capital').value=s.initial;s.config=cfg();delete s.rebalanced}render();if(s)save()}
-function finish(){if(!s||s.ended)return;s.ended=Date.now();save();render()}
+function load(d){d=validate(d);s=d.state;theme=d.theme;document.documentElement.classList.toggle('dark',theme==='dark');$('theme').textContent=theme==='dark'?'Light mode':'Dark mode';if(s){$('capital').value=s.initial;s.config=cfg();delete s.rebalanced;if(s.bot){const bot=parseBot(s.bot,s);if(bot)s.bot=bot;else delete s.bot}}render();if(s)save()}
+function finish(){if(!s||s.ended)return;stopStockBot('ended');s.ended=Date.now();save();render()}
 function sample(force=false){if(!active())return;let v=value();if(!num(v))return;let now=Date.now();if(!s.bench&&eligible('SPY'))s.bench=q.SPY.price;let b=s.bench&&q.SPY?s.initial*q.SPY.price/s.bench:null;if(force||!s.history.length||now-s.history.at(-1).time>=60000)s.history.push({time:now,value:v,bench:b})}
-function order(k,side,amount,reason){if(!active())throw Error('Start an active experiment first.');if(!K.includes(k)||!['buy','sell'].includes(side)||!num(amount)||amount<=0||!eligible(k))throw Error('Order needs a fresh quote or a recent reported market price.');let p=q[k].price,fill=p*(side==='buy'?1.0005:.9995),gross,qty;if(side==='buy'){gross=Math.min(amount/1.001,s.cash/1.001);qty=gross/fill}else{qty=Math.min(amount/fill,s.holdings[k]||0);gross=qty*fill}if(gross<.00001)throw Error('No available cash or holdings.');let fee=gross*.001;s.cash=side==='buy'?Math.max(0,s.cash-gross-fee):s.cash+gross-fee;s.holdings[k]=Math.max(0,(s.holdings[k]||0)+(side==='buy'?qty:-qty));s.last[k]=q[k];s.trades.push({time:Date.now(),symbol:k,side,qty,fill,fee,quotePrice:p,quoteTime:q[k].time,source:q[k].source||(cryptoAsset(k)?'Coinbase':'Market feed'),reason:q[k].reference===true?reason+' (market reference)':reason})}
+function applyPracticeOrder(account,k,side,amount,quote,reason,now=Date.now()){
+  const p=quote.price,fill=p*(side==='buy'?1.0005:.9995);
+  const qty=side==='buy'?Math.min(amount,account.cash)/1.001/fill:Math.min(amount/fill,account.holdings[k]||0);
+  const gross=qty*fill;
+  if(gross<.00001)return false;
+  const fee=gross*.001;
+  account.cash=side==='buy'?Math.max(0,account.cash-gross-fee):account.cash+gross-fee;
+  account.holdings[k]=Math.max(0,(account.holdings[k]||0)+(side==='buy'?qty:-qty));
+  account.last[k]=quote;
+  account.trades.push({time:now,symbol:k,side,qty,fill,fee,quotePrice:p,quoteTime:quote.time,
+    source:quote.source||(cryptoAsset(k)?'Coinbase':'Market feed'),reason:quote.reference===true?reason+' (market reference)':reason});
+  return true;
+}
+function order(k,side,amount,reason){
+  if(!active())throw Error('Start an active experiment first.');
+  if(!K.includes(k)||!['buy','sell'].includes(side)||!num(amount)||amount<=0||!eligible(k))throw Error('Order needs a fresh quote or a recent reported market price.');
+  if(!applyPracticeOrder(s,k,side,amount,q[k],reason))throw Error('No available cash or holdings.');
+}
+
+const BOT_PLANS={three:'Three-fund mix',equal:'Equal-weight mix',hold:'Keep copied holdings'};
+const BOT_CADENCE={once:'Once, then hold',daily:'Daily',weekly:'Weekly'};
+const BOT_STATUS={holding:'Holding the copied investments.',waiting:'Waiting for newer prices before the first adjustment.',
+  delayed:'Missing a usable new quote. No bot trades placed.',history:'Not enough recent price history. No bot trades placed.',
+  review:'Unusually large price move. The bot is waiting for another daily observation.',adjusted:'Practice portfolio adjusted.',aligned:'No adjustment was needed.',stopped:'Bot stopped.',ended:'Practice finished.'};
+function parseBot(x,session){
+  if(!x||!Object.hasOwn(BOT_PLANS,x.plan)||!Object.hasOwn(BOT_CADENCE,x.cadence)||
+    !num(x.started)||x.started<session.start||x.started>=session.start+30*DAY||
+    !num(x.startValue)||x.startValue<=0||!num(x.cash)||x.cash<0||
+    !x.holdings||!x.last||!Array.isArray(x.trades)||!num(x.lastCycle)||x.lastCycle<0||
+    !Object.hasOwn(BOT_STATUS,x.status))return null;
+  for(const [key,n] of Object.entries(x.holdings))if(!K.includes(key)||!num(n)||n<0)return null;
+  for(const [key,quote] of Object.entries(x.last))if(!K.includes(key)||!num(quote?.price)||quote.price<=0||!num(quote.time))return null;
+  if(x.trades.some(t=>!t||!K.includes(t.symbol)||!num(t.qty)||t.qty<=0||!num(t.fill)||t.fill<=0||!num(t.fee)||t.fee<0||!num(t.time)||!['buy','sell'].includes(t.side)))return null;
+  if(x.closed&&(!num(x.closed.time)||!num(x.closed.botWorth)||!num(x.closed.playerWorth)))return null;
+  return x;
+}
+function startStockBot(plan,cadence,now=Date.now()){
+  if(!s||s.ended||now>=s.start+30*DAY||!Object.hasOwn(BOT_PLANS,plan)||!Object.hasOwn(BOT_CADENCE,cadence)||s.bot&&!s.bot.closed)return false;
+  const startValue=value();
+  if(!num(startValue)||startValue<=0)return false;
+  const holdings={...s.holdings},last={};
+  for(const key of Object.keys(holdings)){
+    const quote=q[key]||s.last[key];
+    if(num(quote?.price)&&num(quote.time))last[key]={...quote};
+  }
+  s.bot={started:now,startValue,cash:s.cash,holdings,last,plan,cadence,trades:[],lastCycle:0,closed:null,status:plan==='hold'?'holding':'waiting'};
+  return true;
+}
+function botValue(bot){
+  if(bot.closed)return bot.closed.botWorth;
+  let v=bot.cash;
+  for(const [key,n] of Object.entries(bot.holdings)){
+    if(n<=0)continue;
+    const p=(q[key]||bot.last[key])?.price;
+    if(!num(p))return NaN;
+    v+=n*p;
+  }
+  return v;
+}
+function stopStockBot(reason='stopped',now=Date.now()){
+  const bot=s?.bot;
+  if(!bot||bot.closed)return false;
+  const botWorth=botValue(bot),playerWorth=value();
+  if(!num(botWorth)||!num(playerWorth))return false;
+  bot.closed={time:now,botWorth,playerWorth};
+  for(const key of Object.keys(bot.holdings)){
+    const quote=q[key]||bot.last[key];
+    if(quote)bot.last[key]={...quote};
+  }
+  bot.status=reason;
+  return true;
+}
+function botNewsFor(articles,keys,now){
+  const headlines=[];
+  for(const article of articles||[]){
+    if(!num(article?.publishedAt)||article.publishedAt>now||now-article.publishedAt>2*DAY)continue;
+    const title=article.headline;
+    if(typeof title!=='string')continue;
+    const tokens=title.match(/[A-Za-z.]+/g)||[];
+    const plain=' '+title.toLowerCase().replace(/[^a-z0-9]+/g,' ')+' ';
+    const mentioned=keys.filter(k=>{
+      const name=A[k][0].toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+      return (k.length>=3&&tokens.includes(k))||title.includes('$'+k+' ')||title.includes('('+k+')')||
+        (name.length>=4&&plain.includes(' '+name+' '));
+    });
+    const macro=/\b(federal reserve|fed|inflation|interest rates?|treasury yields|jobs report)\b/i.test(title);
+    if(mentioned.length||macro)headlines.push({...article,symbols:mentioned,macro});
+  }
+  return headlines.sort((a,b)=>b.publishedAt-a.publishedAt).slice(0,12);
+}
+async function readStockBotEvidence(keys,now){
+  let articles=[];
+  try{articles=window.StockNews?.validArticles(JSON.parse(localStorage.getItem('smp-news-v1')),now)||[]}catch{}
+  const headlines=botNewsFor(articles,keys,now);
+  const observations=await Promise.allSettled(keys.map(key=>holdingPriceHistory(key,now)));
+  return compileBotEvidence(keys,observations,headlines,now);
+}
+function compileBotEvidence(keys,observations,headlines,now){
+  const assets=keys.map((key,i)=>{
+    const points=observations[i]?.status==='fulfilled'?observations[i].value:[];
+    const last=points.at(-1),prev=points.at(-2),first=points[0];
+    const price=q[key].price,stamp=q[key].time;
+    const enough=points.length>=5&&last&&now-last.time<=5*DAY;
+    const kind=CATEGORIES[key];
+    const sessionDay=globalThis.window?.StockHistoryEvents?.sessionDay||((t)=>new Date(t).toISOString().slice(0,10));
+    const base=last&&sessionDay(last.time,kind)===sessionDay(stamp,kind)?prev:last;
+    const change=enough&&base?.value>0?(price/base.value-1)*100:null;
+    const trend=enough&&first?.value>0?(price/first.value-1)*100:null;
+    const gate=kind==='Crypto'?7:kind==='Bonds'?1:kind==='Funds'?2:4;
+    const related=headlines.some(article=>article.symbols.includes(key)&&now-article.publishedAt<=36*3600000);
+    return {key,price,stamp,count:points.length,change,trend,
+      caution:num(change)&&(Math.abs(change)>=2*gate||(related&&Math.abs(change)>=gate))};
+  });
+  return {time:now,assets,headlines};
+}
+async function tickStockBot(now=Date.now(),evidence=readStockBotEvidence){
+  const bot=s?.bot;
+  if(!bot||bot.closed||s.ended||now>=s.start+30*DAY)return false;
+  for(const key of Object.keys(bot.holdings))if(q[key])bot.last[key]={...q[key]};
+  if(bot.plan==='hold')return false;
+  const interval=bot.cadence==='daily'?DAY:bot.cadence==='weekly'?7*DAY:Infinity;
+  if(bot.lastCycle&&now-bot.lastCycle<interval)return false;
+  if(now-bot.started<300000)return false;
+  const target=weights({style:bot.plan});
+  const keys=[...new Set([...Object.keys(target),...Object.keys(bot.holdings).filter(k=>bot.holdings[k]>0)])];
+  const cutoff=Math.max(bot.started,bot.lastCycle||0);
+  // A full cycle uses only quotes published since the prior decision.
+  // If one is missing, leave the entire bot allocation unchanged.
+  if(!keys.every(k=>eligible(k,now)&&q[k].time>cutoff)){
+    bot.status='delayed';return false;
+  }
+  const facts=await evidence(keys,now);
+  if(!s||s.bot!==bot||bot.closed||s.ended||Math.max(Date.now(),now)>=s.start+30*DAY)return false;
+  if(!keys.every(k=>eligible(k,Math.max(now,Date.now()))&&q[k].time>cutoff)){bot.status='delayed';return false}
+  bot.review=facts;
+  if(facts.assets.some(row=>!num(row.change)||!num(row.trend))){bot.status='history';return false}
+  if(facts.assets.some(row=>row.caution)){bot.status='review';return false}
+  const total=botValue(bot);
+  if(!num(total)||total<=0)return false;
+  const before=bot.trades.length,reason='Stock Bot: '+BOT_PLANS[bot.plan];
+  for(const key of keys){
+    const spare=(bot.holdings[key]||0)*q[key].price-total*(target[key]||0);
+    if(spare>.02)applyPracticeOrder(bot,key,'sell',spare*.9995,q[key],reason,now);
+  }
+  const needs=keys.map(key=>[key,Math.max(0,total*(target[key]||0)-(bot.holdings[key]||0)*q[key].price)]).filter(x=>x[1]>.02);
+  const wanted=needs.reduce((n,[,delta])=>n+delta,0),budget=Math.min(wanted,bot.cash);
+  for(const [key,delta] of needs)if(budget>0)applyPracticeOrder(bot,key,'buy',budget*delta/wanted,q[key],reason,now);
+  bot.lastCycle=now;
+  bot.status=bot.trades.length>before?'adjusted':'aligned';
+  return true;
+}
+function renderStockBotEvidence(review){
+  const panel=$('bot-context'),list=$('bot-news-list');
+  panel.hidden=!review;
+  list.replaceChildren();
+  if(!review)return;
+  $('bot-evidence-stamp').textContent='Checked '+time(review.time)+'. Headlines provide context, not buy or sell signals.';
+  rows('bot-context-rows',(Array.isArray(review.assets)?review.assets:[]).slice(0,100).map(x=>[
+    x.key,money(x.price),time(x.stamp),pct(x.trend),x.caution?'Waiting after large move':num(x.change)?'Checked':'Too little recent history'
+  ]));
+  for(const x of (Array.isArray(review.headlines)?review.headlines:[]).slice(0,12)){
+    let url;
+    try{url=new URL(x.url);if(url.protocol!=='https:'||url.username||url.password)continue}catch{continue}
+    const item=document.createElement('li'),link=document.createElement('a');
+    link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent=x.headline;
+    const context=Array.isArray(x.symbols)&&x.symbols.length?x.symbols.join(', '):'Market context';
+    item.append(link,document.createTextNode(' · '+x.source+' · '+context));
+    list.append(item);
+  }
+  $('bot-news-empty').hidden=list.childElementCount>0;
+}
+function renderStockBot(){
+  const bot=s?.bot,button=$('bot-start'),enabled=active()&&(!bot||!!bot.closed);
+  const plan=$('bot-plan'),cadence=$('bot-cadence');
+  button.disabled=!enabled;
+  button.textContent=bot?.closed?'Restart from my investments':'Start Stock Bot';
+  plan.disabled=!enabled;
+  cadence.disabled=!enabled||plan.value==='hold';
+  $('bot-plan-explanation').textContent=({
+    three:'50% U.S. stocks, 30% international stocks, 20% bonds.',
+    equal:'20% each in U.S. stocks, international stocks, bonds, Apple and Bitcoin.',
+    hold:'Keep the same holdings and cash without placing bot trades.'
+  })[enabled?plan.value:bot?.plan||plan.value]||'';
+  $('bot-stop').hidden=!bot||!!bot.closed||!active();
+  $('bot-status').textContent=!s?'Start a practice first.':bot?BOT_STATUS[bot.status]:s.ended?'Start a new practice to use Stock Bot.':'Starts with exactly your current cash and investments.';
+  $('bot-results').hidden=!bot;
+  if(!bot)return;
+  const current=botValue(bot),person=bot.closed?.playerWorth??value();
+  $('bot-opening').textContent=money(bot.startValue);
+  $('bot-balance').textContent=money(current);
+  $('bot-cash').textContent=money(bot.cash);
+  function showReturn(id,amount){
+    const el=$(id),change=amount-bot.startValue;
+    el.textContent=num(amount)?money(change)+' ('+pct(change/bot.startValue*100)+')':'—';
+    el.className=change>0?'up':change<0?'down':'';
+  }
+  showReturn('bot-return',current);
+  showReturn('bot-user-return',person);
+  renderStockBotEvidence(bot.review);
+  $('bot-plan-label').textContent=BOT_PLANS[bot.plan]+(bot.plan==='hold'?'':' · '+BOT_CADENCE[bot.cadence]);
+  rows('bot-holdings',Object.entries(bot.holdings).filter(([,n])=>n>0).map(([key,n])=>{
+    const price=(bot.closed?bot.last[key]:(q[key]||bot.last[key]))?.price;
+    return [key,Number(n.toFixed(6)).toString(),money(n*price)];
+  }));
+  rows('bot-trades',bot.trades.slice(-100).reverse().map(t=>[
+    time(t.time),t.side==='buy'?'Buy':'Sell',t.symbol,money(t.qty*t.fill),money(t.fee),num(t.quoteTime)?time(t.quoteTime):'—',t.reason
+  ]));
+}
+function initStockBot(){
+  $('bot-plan').addEventListener('change',renderStockBot);
+  $('bot-start').addEventListener('click',()=>{
+    if(s?.bot?.closed&&!window.confirm('Start a new Stock Bot comparison? This replaces the previous bot results, not your portfolio.'))return;
+    if(!startStockBot($('bot-plan').value,$('bot-cadence').value)){
+      $('bot-status').textContent='Can’t start without a current value for your investments. Refresh prices and try again.';
+      return;
+    }
+    save();renderStockBot();
+  });
+  $('bot-stop').addEventListener('click',()=>{if(stopStockBot()){save();renderStockBot()}});
+}
 async function get(url,headers={}){let r=await fetch(url,{headers,signal:AbortSignal.timeout(12000),cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 const MARKET_FEED='https://raw.githubusercontent.com/Unborne-Fetus/Stock-Market-Practice/market-data/market.json';
 let feed=null,feedAt=0,feedRequest=null;
@@ -36,8 +256,8 @@ async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;try
 const other=Promise.allSettled(K.filter(k=>!cryptoAsset(k)).map(update));
 const crypto=K.filter(cryptoAsset),cryptoResults=[];
 for(let i=0;i<crypto.length;i+=3)cryptoResults.push(...await Promise.allSettled(crypto.slice(i,i+3).map(update)));
-const results=[...await other,...cryptoResults];if(s&&!s.ended&&Date.now()>=s.start+30*DAY)finish();if(active()){sample();save()}let count=results.filter(x=>x.status==='fulfilled').length;status(count===K.length?'Prices updated.':count===0?'Prices temporarily unavailable. Retrying automatically.':count+' prices updated. Some prices are unavailable.');}catch(e){status(e.message)}finally{busy=false;$('refresh').disabled=false;render()}}
-function rows(id,data){let body=$(id);body.replaceChildren();let empty={holdings:[4,'No investments yet. Buy an asset to get started.'],trades:[4,'No activity yet.'],historyRows:[2,'No price history loaded.']};if(!data.length&&empty[id]){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=empty[id][0];td.className='empty-row';td.textContent=empty[id][1];tr.append(td);body.append(tr);return}for(let cells of data){let tr=document.createElement('tr');for(let [i,val] of cells.entries()){let td=document.createElement('td');td.textContent=String(val??'—');if(id==='quotes'&&i===1){let stamp=document.createElement('small');stamp.className='quote-label';stamp.textContent=quoteLabel(cells[0],q[cells[0]]);if(q[cells[0]])td.title=(q[cells[0]].source||'Coinbase')+' · '+time(q[cells[0]].time);td.append(stamp)}if(id==='quotes'&&i===2&&num(q[cells[0]]?.change))td.className=q[cells[0]].change>=0?'up':'down';if(id==='quotes'&&i===0){let name=document.createElement('span'),b=document.createElement('button'),detail=document.createElement('small');name.className='asset-name';b.type='button';b.textContent=A[val][0]+' ('+val+')';b.addEventListener('click',()=>researchAsset(val));detail.className='asset-description';detail.textContent=DESCRIPTIONS[val];name.append(b);td.replaceChildren(name,detail)}if(id==='trades'&&i===1)td.className=val==='Buy'?'up':'down';tr.append(td)}if(id==='quotes')tr.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')researchAsset(cells[0])});body.append(tr)}}
+const results=[...await other,...cryptoResults];if(s&&!s.ended&&Date.now()>=s.start+30*DAY)finish();if(active()){await tickStockBot();sample();save()}let count=results.filter(x=>x.status==='fulfilled').length;status(count===K.length?'Prices updated.':count===0?'Prices temporarily unavailable. Retrying automatically.':count+' prices updated. Some prices are unavailable.');}catch(e){status(e.message)}finally{busy=false;$('refresh').disabled=false;render()}}
+function rows(id,data){let body=$(id);body.replaceChildren();let empty={holdings:[4,'No investments yet. Buy an asset to get started.'],trades:[4,'No activity yet.'],historyRows:[2,'No price history loaded.'],'bot-holdings':[3,'No investments yet.'],'bot-trades':[7,'No bot trades yet.']};if(!data.length&&empty[id]){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=empty[id][0];td.className='empty-row';td.textContent=empty[id][1];tr.append(td);body.append(tr);return}for(let cells of data){let tr=document.createElement('tr');for(let [i,val] of cells.entries()){let td=document.createElement('td');td.textContent=String(val??'—');if(id==='quotes'&&i===1){let stamp=document.createElement('small');stamp.className='quote-label';stamp.textContent=quoteLabel(cells[0],q[cells[0]]);if(q[cells[0]])td.title=(q[cells[0]].source||'Coinbase')+' · '+time(q[cells[0]].time);td.append(stamp)}if(id==='quotes'&&i===2&&num(q[cells[0]]?.change))td.className=q[cells[0]].change>=0?'up':'down';if(id==='quotes'&&i===0){let name=document.createElement('span'),b=document.createElement('button'),detail=document.createElement('small');name.className='asset-name';b.type='button';b.textContent=A[val][0]+' ('+val+')';b.addEventListener('click',()=>researchAsset(val));detail.className='asset-description';detail.textContent=DESCRIPTIONS[val];name.append(b);td.replaceChildren(name,detail)}if(id==='trades'&&i===1)td.className=val==='Buy'?'up':'down';tr.append(td)}if(id==='quotes')tr.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')researchAsset(cells[0])});body.append(tr)}}
 const chartTraces=new Map();
 function plotGeometry(svg, prices) {
   const compact=window.matchMedia('(max-width: 760px)').matches;
@@ -291,7 +511,35 @@ function chart(id,series) {
   }
 }
 
-function matchingAssets(search='',category='All'){let term=search.trim().toLowerCase();return K.filter(k=>(category==='All'||CATEGORIES[k]===category)&&(!term||(k+' '+A[k][0]+' '+CATEGORIES[k]+' '+DESCRIPTIONS[k]).toLowerCase().includes(term)))}
+const ASSET_TABS={market:{title:'Stocks and funds',picker:'Find a stock',first:'AAPL'},crypto:{title:'Cryptocurrencies',picker:'Find crypto',first:'BTC'},bonds:{title:'Bond funds',picker:'Find a bond fund',first:'BND'}};
+const MAIN_TABS=['trade','market','crypto','bonds','class'];
+const assetTab=k=>CATEGORIES[k]==='Crypto'?'crypto':CATEGORIES[k]==='Bonds'?'bonds':'market';
+let activeAssetTab=null;
+const assetTabSelections={};
+function syncAssetTab(tab){
+  if(activeAssetTab===tab)return false;
+  const symbol=$('historySymbol');
+  if(activeAssetTab&&symbol.value)assetTabSelections[activeAssetTab]=symbol.value;
+  activeAssetTab=tab;
+  $('page-'+tab).prepend($('asset-workspace'));
+  const info=ASSET_TABS[tab];
+  $('asset-panel-heading').textContent=info.title;
+  $('browse-stocks').textContent=info.picker;
+  $('congress-details').hidden=tab!=='market';
+  $('open-congress').hidden=tab!=='market';
+  $('asset-category-label').hidden=tab!=='market';
+  $('asset-search').value='';
+  $('asset-category').value='All';
+  symbol.replaceChildren();
+  for(const key of K.filter(k=>assetTab(k)===tab)){
+    const option=document.createElement('option');
+    option.value=key;option.textContent=key+' — '+A[key][0];symbol.append(option);
+  }
+  symbol.value=assetTabSelections[tab]||info.first;
+  renderMarket();
+  return true;
+}
+function matchingAssets(search='',category='All',tab=null){let term=search.trim().toLowerCase();return K.filter(k=>(!tab||assetTab(k)===tab)&&(category==='All'||CATEGORIES[k]===category)&&(!term||(k+' '+A[k][0]+' '+CATEGORIES[k]+' '+DESCRIPTIONS[k]).toLowerCase().includes(term)))}
 function renderResearchQuote(){
   const k=$('historySymbol').value,x=q[k];
   $('research-price').textContent=money(x?.price);
@@ -299,8 +547,16 @@ function renderResearchQuote(){
   $('research-change').className=num(x?.change)?(x.change>=0?'up':'down'):'';
   $('research-asof').textContent=x?(x.source||(cryptoAsset(k)?'Coinbase':'Market feed'))+' · '+time(x.time)+' · '+quoteLabel(k,x):'Price unavailable. Retrying automatically.';
 }
-function renderMarket(){let list=matchingAssets($('asset-search').value,$('asset-category').value);rows('quotes',list.map(k=>[k,money(q[k]?.price),pct(q[k]?.change)]));$('asset-count').textContent=list.length+' of '+K.length+' investments';if(!list.length){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.className='empty-row';td.textContent='No matching investments.';tr.append(td);$('quotes').append(tr)}}
-function render(){let v=value(),profit=s?v-s.initial:NaN;$('value').textContent=money(v);$('profit').textContent=s?money(profit)+' ('+pct(profit/s.initial*100)+')':'—';$('profit').className=profit>=0?'up':'down';$('cash').textContent=money(s?.cash);$('elapsed').textContent=s?Math.min(30,Math.max(0,Math.floor(((s.ended||Date.now())-s.start)/DAY)))+' / 30':'—';let h=s?.history||[],b=h.at(-1)?.bench;$('bench').textContent=s&&num(b)?pct((b/s.initial-1)*100):'—';let peak=0,dd=0;for(let x of h){peak=Math.max(peak,x.value);if(peak>0)dd=Math.min(dd,x.value/peak-1)}$('drawdown').textContent=s?pct(dd*100):'—';$('session').textContent=s?(s.ended?'Practice finished':'Ends '+new Date(s.start+30*DAY).toLocaleDateString()):'Not started';$('start').disabled=!!s&&!s.ended;$('start').textContent=s?.ended?'Start new practice':'Start 30-day practice';renderHoldings();renderPortfolioChart();renderMarket();renderResearchQuote();let moves=K.filter(k=>num(q[k]?.change)).sort((a,b)=>q[b].change-q[a].change);$('highlights').textContent=moves.length?'Largest observed rise: '+moves[0]+' '+pct(q[moves[0]].change)+' · largest observed decline: '+moves.at(-1)+' '+pct(q[moves.at(-1)].change):'No market moves available.';rows('trades',(s?.trades||[]).slice(-100).reverse().map(t=>[new Date(t.time).toLocaleDateString(),t.side==='buy'?'Buy':'Sell',t.symbol,money(t.qty*t.fill)]));updateLayout()}
+function renderMarket(){
+  const tab=activeAssetTab||'market',category=tab==='market'?$('asset-category').value:'All';
+  const list=matchingAssets($('asset-search').value,category,tab);
+  rows('quotes',list.map(k=>[k,money(q[k]?.price),pct(q[k]?.change)]));
+  $('asset-count').textContent=list.length+' of '+matchingAssets('','All',tab).length+' investments';
+  const moves=K.filter(k=>assetTab(k)===tab&&num(q[k]?.change)).sort((a,b)=>q[b].change-q[a].change);
+  $('highlights').textContent=moves.length?'Largest observed rise: '+moves[0]+' '+pct(q[moves[0]].change)+' · Largest observed decline: '+moves.at(-1)+' '+pct(q[moves.at(-1)].change):'No market moves available.';
+  if(!list.length){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.className='empty-row';td.textContent='No matching investments.';tr.append(td);$('quotes').append(tr)}
+}
+function render(){let v=value(),profit=s?v-s.initial:NaN;$('value').textContent=money(v);$('profit').textContent=s?money(profit)+' ('+pct(profit/s.initial*100)+')':'—';$('profit').className=profit>=0?'up':'down';$('cash').textContent=money(s?.cash);$('elapsed').textContent=s?Math.min(30,Math.max(0,Math.floor(((s.ended||Date.now())-s.start)/DAY)))+' / 30':'—';let h=s?.history||[],b=h.at(-1)?.bench;$('bench').textContent=s&&num(b)?pct((b/s.initial-1)*100):'—';let peak=0,dd=0;for(let x of h){peak=Math.max(peak,x.value);if(peak>0)dd=Math.min(dd,x.value/peak-1)}$('drawdown').textContent=s?pct(dd*100):'—';$('session').textContent=s?(s.ended?'Practice finished':'Ends '+new Date(s.start+30*DAY).toLocaleDateString()):'Not started';$('start').disabled=!!s&&!s.ended;$('start').textContent=s?.ended?'Start new practice':'Start 30-day practice';renderHoldings();renderPortfolioChart();renderStockBot();renderMarket();renderResearchQuote();rows('trades',(s?.trades||[]).slice(-100).reverse().map(t=>[new Date(t.time).toLocaleDateString(),t.side==='buy'?'Buy':'Sell',t.symbol,money(t.qty*t.fill)]));updateLayout()}
 function link(){let k=$('historySymbol').value;const period=$('period');for(const option of period.querySelectorAll('[data-stock-only]'))option.disabled=option.hidden=cryptoAsset(k);if(cryptoAsset(k)&&+period.value>180)period.value='180';$('research-description').textContent=DESCRIPTIONS[k]||'';$('historyLink').href='https://finance.yahoo.com/quote/'+(cryptoAsset(k)?k+'-USD':k)+'/history/';renderResearchQuote()}
 let refreshChartMarkers=()=>{};
 function renderHistoryMoves(observed, moves, kind){
@@ -470,12 +726,33 @@ function resetPractice(){
   $('capital').focus();
   return true;
 }
-function init(){initLayout();initHoldingPerformance();for(let id of ['asset-search','asset-category'])$(id).addEventListener('input',renderMarket);for(let id of ['symbol','historySymbol'])for(let k of K){let o=document.createElement('option');o.value=k;o.textContent=k+' — '+A[k][0];$(id).append(o)}$('theme').onclick=()=>{theme=theme==='dark'?'light':'dark';document.documentElement.classList.toggle('dark',theme==='dark');$('theme').textContent=theme==='dark'?'Light mode':'Dark mode';save();renderResearchQuote()};$('refresh').onclick=refresh;$('reset-practice').onclick=resetPractice;$('start').onclick=()=>{let n=+$('capital').value;if((s&&!s.ended)||!num(n)||n<1||n>1e8)return status('Enter a starting amount of at least $1.');if(s?.ended&&!confirm('Start a new practice? This replaces the finished session.'))return;s={initial:n,cash:n,start:Date.now(),config:cfg(),holdings:{},last:{},trades:[],history:[{time:Date.now(),value:n,bench:null}]};save();render();refresh()};const place=side=>{try{order($('symbol').value,side,+$('dollars').value,'Manual');sample(true);save();render();status('Practice '+side+' completed.')}catch(e){status(e.message)}};$('trade').onclick=()=>place('buy');$('sell-trade').onclick=()=>place('sell');$('historySymbol').onchange=()=>{link();$('forecast').textContent='Load history to calculate a model.';history()};$('period').onchange=history;$('history').onclick=history;link();render();setInterval(refresh,300000)}
+function init(){initLayout();initHoldingPerformance();initStockBot();for(let id of ['asset-search','asset-category'])$(id).addEventListener('input',renderMarket);for(let id of ['symbol'])for(let k of K){let o=document.createElement('option');o.value=k;o.textContent=k+' — '+A[k][0];$(id).append(o)}$('theme').onclick=()=>{theme=theme==='dark'?'light':'dark';document.documentElement.classList.toggle('dark',theme==='dark');$('theme').textContent=theme==='dark'?'Light mode':'Dark mode';save();renderResearchQuote()};$('refresh').onclick=refresh;$('reset-practice').onclick=resetPractice;$('start').onclick=()=>{let n=+$('capital').value;if((s&&!s.ended)||!num(n)||n<1||n>1e8)return status('Enter a starting amount of at least $1.');if(s?.ended&&!confirm('Start a new practice? This replaces the finished session.'))return;s={initial:n,cash:n,start:Date.now(),config:cfg(),holdings:{},last:{},trades:[],history:[{time:Date.now(),value:n,bench:null}]};save();render();refresh()};const place=side=>{try{order($('symbol').value,side,+$('dollars').value,'Manual');sample(true);save();render();status('Practice '+side+' completed.')}catch(e){status(e.message)}};$('trade').onclick=()=>place('buy');$('sell-trade').onclick=()=>place('sell');$('historySymbol').onchange=()=>{link();$('forecast').textContent='Load history to calculate a model.';history()};$('period').onchange=history;$('history').onclick=history;link();render();setInterval(refresh,300000)}
 async function boot(){init();try{let raw=window.desktop?.load?await window.desktop.load():localStorage.getItem(STORE);if(raw)load(JSON.parse(raw))}catch(e){status('Save could not be loaded: '+e.message)}await refresh();history()}
 
-function syncTabs(focus=false){let name=location.hash.startsWith('#page-')?location.hash.slice(6):'trade';if(name==='congress'){name='market';$('congress-details').open=true}if(!['trade','market','class'].includes(name)){name='trade';location.hash='page-trade'}for(let tab of document.querySelectorAll('[data-tab]')){let chosen=tab.dataset.tab===name;tab.setAttribute('aria-selected',String(chosen));tab.tabIndex=chosen?0:-1;if(chosen&&focus)tab.focus()}renderResearchQuote()}
-function selectTab(name,focus=false){if(!['trade','market','class'].includes(name))return;location.hash='page-'+name;syncTabs(focus)}
-function researchAsset(k){if(!K.includes(k))return;$('historySymbol').value=k;$('historySymbol').dispatchEvent(new Event('change'));selectTab('market');if(window.matchMedia('(max-width: 760px)').matches)$('stock-research').scrollIntoView?.({block:'start'});}
+function syncTabs(focus=false){
+  let name=location.hash.startsWith('#page-')?location.hash.slice(6):'trade';
+  if(name==='congress'){name='market';$('congress-details').open=true}
+  if(!MAIN_TABS.includes(name)){name='trade';location.hash='page-trade'}
+  for(const tab of document.querySelectorAll('[data-tab]')){
+    const chosen=tab.dataset.tab===name;tab.setAttribute('aria-selected',String(chosen));tab.tabIndex=chosen?0:-1;
+    if(chosen&&focus)tab.focus();
+  }
+  const bucket=Object.hasOwn(ASSET_TABS,name)?name:activeAssetTab||'market';
+  if(syncAssetTab(bucket)&&$('historySymbol').onchange)$('historySymbol').dispatchEvent(new Event('change'));
+  else renderResearchQuote();
+}
+function selectTab(name,focus=false){
+  if(!MAIN_TABS.includes(name))return;
+  location.hash='page-'+name;syncTabs(focus);
+}
+function researchAsset(k){
+  if(!K.includes(k))return;
+  const tab=assetTab(k);assetTabSelections[tab]=k;
+  selectTab(tab);
+  const symbol=$('historySymbol');
+  if(symbol.value!==k){symbol.value=k;symbol.dispatchEvent(new Event('change'))}
+  if(window.matchMedia('(max-width: 760px)').matches)$('stock-research').scrollIntoView?.({block:'start'});
+}
 function initLayout(){window.addEventListener('hashchange',()=>syncTabs());
 window.addEventListener('storage',e=>{if(e.key!==STORE||!s||!e.newValue)return;try{const next=validate(JSON.parse(e.newValue)),prior=e.oldValue&&JSON.parse(e.oldValue);if(next.state===null&&prior?.state){s=null;render()}}catch{}});
 syncTabs();$('browse-stocks').addEventListener('click',()=>{const input=$('asset-search');$('stock-picker').scrollIntoView?.({block:'start'});input.focus({preventScroll:true});});
