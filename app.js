@@ -44,7 +44,54 @@ function order(k,side,amount,reason){
   if(!applyPracticeOrder(s,k,side,amount,q[k],reason))throw Error('No available cash or holdings.');
 }
 
-const BOT_PLANS={three:'Three-fund mix',equal:'Equal-weight mix',hold:'Keep copied holdings'};
+const BOT_PLANS={aggressive:'Aggressive',moderate:'Moderate',defensive:'Defensive',smart:'SMART',three:'Three-fund mix',equal:'Equal-weight mix',hold:'Keep copied holdings'};
+const BOT_MODE_TARGETS={
+  aggressive:{QQQ:.35,VTI:.30,VXUS:.20,BTC:.15},
+  moderate:{VTI:.50,VXUS:.30,BND:.20},
+  defensive:{VTI:.30,BND:.50,SGOV:.20}
+};
+function smartRisk(key){return CATEGORIES[key]+' / '+A[key][1]}
+function inferBotStyle(cash,holdings,last,total){
+  const weights={},groups={Cash:cash/total};
+  for(const [key,qty] of Object.entries(holdings)){
+    if(qty<=0||!num(last[key]?.price))continue;
+    const share=qty*last[key].price/total;
+    weights[key]=share;
+    const label=CATEGORIES[key];
+    groups[label]=(groups[label]||0)+share;
+  }
+  const labels=Object.entries(groups).filter(([,v])=>v>=.005).sort((a,b)=>b[1]-a[1])
+    .map(([k,v])=>Math.round(v*100)+'% '+k.toLowerCase());
+  return {cash:cash/total,weights,label:labels.join(' · ')};
+}
+// Compare a small set of liquid practice assets in the same category
+// and risk class. Only one bounded tilt can be applied per cycle.
+function smartPeerKeys(weights){
+  const peers=new Set();
+  for(const [key] of Object.entries(weights).sort((a,b)=>b[1]-a[1]).slice(0,6)){
+    for(const peer of K.filter(k=>k!==key&&smartRisk(k)===smartRisk(key)).slice(0,3))peers.add(peer);
+  }
+  return [...peers];
+}
+function smartTargets(style,assets){
+  const target={...style.weights};
+  const facts=Object.fromEntries(assets.filter(x=>!x.caution&&num(x.trend)&&num(x.volatility)).map(x=>[x.key,x]));
+  let best=null;
+  for(const [from,weight] of Object.entries(style.weights)){
+    if(!facts[from]||weight<.02)continue;
+    for(const [to,row] of Object.entries(facts)){
+      if(from===to||smartRisk(from)!==smartRisk(to)||row.volatility>facts[from].volatility*1.10+.10)continue;
+      const edge=(row.trend-2*row.volatility)-(facts[from].trend-2*facts[from].volatility);
+      if(edge<2||best&&edge<=best.edge)continue;
+      best={from,to,edge,share:Math.min(.05,weight*.25)};
+    }
+  }
+  if(best){
+    target[best.from]-=best.share;
+    target[best.to]=(target[best.to]||0)+best.share;
+  }
+  return {target,tilt:best};
+}
 const BOT_CADENCE={once:'Once, then hold',daily:'Daily',weekly:'Weekly'};
 const BOT_STATUS={holding:'Holding the copied investments.',waiting:'Waiting for newer prices before the first adjustment.',
   delayed:'Missing a usable new quote. No bot trades placed.',history:'Not enough recent price history. No bot trades placed.',
@@ -59,6 +106,12 @@ function parseBot(x,session){
   for(const [key,quote] of Object.entries(x.last))if(!K.includes(key)||!num(quote?.price)||quote.price<=0||!num(quote.time))return null;
   if(x.trades.some(t=>!t||!K.includes(t.symbol)||!num(t.qty)||t.qty<=0||!num(t.fill)||t.fill<=0||!num(t.fee)||t.fee<0||!num(t.time)||!['buy','sell'].includes(t.side)))return null;
   if(x.closed&&(!num(x.closed.time)||!num(x.closed.botWorth)||!num(x.closed.playerWorth)))return null;
+  if(x.plan==='smart'){
+    const style=x.style;
+    if(!style||!num(style.cash)||style.cash<0||style.cash>1||!style.weights||typeof style.label!=='string'||
+      Object.entries(style.weights).some(([k,v])=>!K.includes(k)||!num(v)||v<=0||v>1)||
+      Math.abs(style.cash+Object.values(style.weights).reduce((a,b)=>a+b,0)-1)>1e-7)return null;
+  }
   return x;
 }
 function startStockBot(plan,cadence,now=Date.now()){
@@ -70,7 +123,9 @@ function startStockBot(plan,cadence,now=Date.now()){
     const quote=q[key]||s.last[key];
     if(num(quote?.price)&&num(quote.time))last[key]={...quote};
   }
-  s.bot={started:now,startValue,cash:s.cash,holdings,last,plan,cadence,trades:[],lastCycle:0,closed:null,status:plan==='hold'?'holding':'waiting'};
+  const style=plan==='smart'?inferBotStyle(s.cash,holdings,last,startValue):null;
+  s.bot={started:now,startValue,cash:s.cash,holdings,last,plan,cadence,style,trades:[],lastCycle:0,closed:null,
+    status:plan==='hold'||style&&style.cash===1?'holding':'waiting'};
   return true;
 }
 function botValue(bot){
@@ -133,9 +188,11 @@ function compileBotEvidence(keys,observations,headlines,now){
     const base=last&&sessionDay(last.time,kind)===sessionDay(stamp,kind)?prev:last;
     const change=enough&&base?.value>0?(price/base.value-1)*100:null;
     const trend=enough&&first?.value>0?(price/first.value-1)*100:null;
+    const daily=points.slice(1).map((row,j)=>(row.value/points[j].value-1)*100).filter(num);
+    const volatility=enough&&daily.length?Math.sqrt(daily.reduce((n,x)=>n+x*x,0)/daily.length):null;
     const gate=kind==='Crypto'?7:kind==='Bonds'?1:kind==='Funds'?2:4;
     const related=headlines.some(article=>article.symbols.includes(key)&&now-article.publishedAt<=36*3600000);
-    return {key,price,stamp,count:points.length,change,trend,
+    return {key,price,stamp,count:points.length,change,trend,volatility,
       caution:num(change)&&(Math.abs(change)>=2*gate||(related&&Math.abs(change)>=gate))};
   });
   return {time:now,assets,headlines};
@@ -144,11 +201,12 @@ async function tickStockBot(now=Date.now(),evidence=readStockBotEvidence){
   const bot=s?.bot;
   if(!bot||bot.closed||s.ended||now>=s.start+30*DAY)return false;
   for(const key of Object.keys(bot.holdings))if(q[key])bot.last[key]={...q[key]};
-  if(bot.plan==='hold')return false;
+  if(bot.plan==='hold'||bot.style?.cash===1)return false;
   const interval=bot.cadence==='daily'?DAY:bot.cadence==='weekly'?7*DAY:Infinity;
   if(bot.lastCycle&&now-bot.lastCycle<interval)return false;
   if(now-bot.started<300000)return false;
-  const target=weights({style:bot.plan});
+  const smart=bot.plan==='smart';
+  let target=smart?bot.style.weights:BOT_MODE_TARGETS[bot.plan]||weights({style:bot.plan});
   const keys=[...new Set([...Object.keys(target),...Object.keys(bot.holdings).filter(k=>bot.holdings[k]>0)])];
   const cutoff=Math.max(bot.started,bot.lastCycle||0);
   // A full cycle uses only quotes published since the prior decision.
@@ -156,21 +214,33 @@ async function tickStockBot(now=Date.now(),evidence=readStockBotEvidence){
   if(!keys.every(k=>eligible(k,now)&&q[k].time>cutoff)){
     bot.status='delayed';return false;
   }
-  const facts=await evidence(keys,now);
-  if(!s||s.bot!==bot||bot.closed||s.ended||Math.max(Date.now(),now)>=s.start+30*DAY)return false;
-  if(!keys.every(k=>eligible(k,Math.max(now,Date.now()))&&q[k].time>cutoff)){bot.status='delayed';return false}
+  const peers=smart?smartPeerKeys(target).filter(k=>!keys.includes(k)&&eligible(k,now)&&q[k].time>cutoff):[];
+  const facts=await evidence([...keys,...peers],now);
+  const checkedAt=Math.max(Date.now(),now);
+  if(!s||s.bot!==bot||bot.closed||s.ended||checkedAt>=s.start+30*DAY)return false;
+  const stillUsable=k=>eligible(k,checkedAt)&&q[k].time>cutoff;
+  if(!keys.every(stillUsable)){bot.status='delayed';return false}
   bot.review=facts;
-  if(facts.assets.some(row=>!num(row.change)||!num(row.trend))){bot.status='history';return false}
-  if(facts.assets.some(row=>row.caution)){bot.status='review';return false}
+  const inputs=facts.assets.filter(row=>keys.includes(row.key));
+  if(inputs.length<keys.length||inputs.some(row=>!num(row.change)||!num(row.trend))){bot.status='history';return false}
+  if(inputs.some(row=>row.caution)){bot.status='review';return false}
+  let tilt=null;
+  if(smart){
+    ({target,tilt}=smartTargets(bot.style,facts.assets.filter(row=>stillUsable(row.key))));
+    for(const k of Object.keys(target))if(!keys.includes(k))keys.push(k);
+    bot.review.decision=tilt?'Small shift from '+tilt.from+' to '+tilt.to+' within the same asset group.':'No comparable asset cleared the improvement check.';
+    if(!tilt){bot.lastCycle=now;bot.status='aligned';return true}
+  }
   const total=botValue(bot);
   if(!num(total)||total<=0)return false;
-  const before=bot.trades.length,reason='Stock Bot: '+BOT_PLANS[bot.plan];
+  const before=bot.trades.length,minimum=smart?1:.02;
+  const reason='Stock Bot: '+BOT_PLANS[bot.plan]+(tilt?' · '+tilt.from+' → '+tilt.to:'');
   for(const key of keys){
     const spare=(bot.holdings[key]||0)*q[key].price-total*(target[key]||0);
-    if(spare>.02)applyPracticeOrder(bot,key,'sell',spare*.9995,q[key],reason,now);
+    if(spare>minimum)applyPracticeOrder(bot,key,'sell',spare*.9995,q[key],reason,now);
   }
-  const needs=keys.map(key=>[key,Math.max(0,total*(target[key]||0)-(bot.holdings[key]||0)*q[key].price)]).filter(x=>x[1]>.02);
-  const wanted=needs.reduce((n,[,delta])=>n+delta,0),budget=Math.min(wanted,bot.cash);
+  const needs=keys.map(key=>[key,Math.max(0,total*(target[key]||0)-(bot.holdings[key]||0)*q[key].price)]).filter(x=>x[1]>minimum);
+  const wanted=needs.reduce((n,[,delta])=>n+delta,0),budget=Math.min(wanted,Math.max(0,bot.cash-total*(bot.style?.cash||0)));
   for(const [key,delta] of needs)if(budget>0)applyPracticeOrder(bot,key,'buy',budget*delta/wanted,q[key],reason,now);
   bot.lastCycle=now;
   bot.status=bot.trades.length>before?'adjusted':'aligned';
@@ -181,7 +251,7 @@ function renderStockBotEvidence(review){
   panel.hidden=!review;
   list.replaceChildren();
   if(!review)return;
-  $('bot-evidence-stamp').textContent='Checked '+time(review.time)+'. Headlines provide context, not buy or sell signals.';
+  $('bot-evidence-stamp').textContent='Checked '+time(review.time)+'. '+(review.decision?review.decision+' ':'')+'Headlines provide context, not buy or sell signals.';
   rows('bot-context-rows',(Array.isArray(review.assets)?review.assets:[]).slice(0,100).map(x=>[
     x.key,money(x.price),time(x.stamp),pct(x.trend),x.caution?'Waiting after large move':num(x.change)?'Checked':'Too little recent history'
   ]));
@@ -205,6 +275,10 @@ function renderStockBot(){
   plan.disabled=!enabled;
   cadence.disabled=!enabled||plan.value==='hold';
   $('bot-plan-explanation').textContent=({
+    aggressive:'85% stock funds, including extra Nasdaq exposure, and 15% Bitcoin.',
+    moderate:'80% stock funds and 20% bonds.',
+    defensive:'30% stock funds and 70% bond and Treasury bill funds.',
+    smart:'Learn from the starting mix. Keep its cash and asset-group weights; compare similar investments using recent returns and volatility.',
     three:'50% U.S. stocks, 30% international stocks, 20% bonds.',
     equal:'20% each in U.S. stocks, international stocks, bonds, Apple and Bitcoin.',
     hold:'Keep the same holdings and cash without placing bot trades.'
@@ -225,6 +299,8 @@ function renderStockBot(){
   showReturn('bot-return',current);
   showReturn('bot-user-return',person);
   renderStockBotEvidence(bot.review);
+  $('bot-style-label').hidden=!bot.style;
+  $('bot-style-label').textContent=bot.style?'Inferred style at start: '+bot.style.label:'';
   $('bot-plan-label').textContent=BOT_PLANS[bot.plan]+(bot.plan==='hold'?'':' · '+BOT_CADENCE[bot.cadence]);
   rows('bot-holdings',Object.entries(bot.holdings).filter(([,n])=>n>0).map(([key,n])=>{
     const price=(bot.closed?bot.last[key]:(q[key]||bot.last[key]))?.price;

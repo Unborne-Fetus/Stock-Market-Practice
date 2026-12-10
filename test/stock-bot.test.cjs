@@ -3,7 +3,7 @@ const source=fs.readFileSync(require('node:path').join(__dirname,'..','app.js'),
 const now=Date.now(),day=86400000;
 function setup(){
  const ctx=vm.createContext({console,Date,Intl});
- vm.runInContext(source+'\n quotes => { q=quotes };globalThis.api={startStockBot,tickStockBot,stopStockBot,botValue,parseBot,botNewsFor,compileBotEvidence,set:(state,quotes)=>{s=state;q=quotes}};',ctx);
+ vm.runInContext(source+'\n quotes => { q=quotes };globalThis.api={startStockBot,tickStockBot,stopStockBot,botValue,parseBot,botNewsFor,compileBotEvidence,smartTargets,BOT_MODE_TARGETS,set:(state,quotes)=>{s=state;q=quotes}};',ctx);
  const state={start:now-2*day,initial:1000,cash:400,holdings:{AMD:1.25,BTC:.005},last:{},trades:[{symbol:'AMD',side:'buy'}],history:[]};
  const quote=(price,time)=>({price,time,source:'Yahoo Finance',reference:true});
  const all={AMD:quote(200,now-60000),BTC:{price:70000,time:now-60000},VTI:quote(250,now-60000),VXUS:quote(100,now-60000),BND:quote(75,now-60000)};
@@ -47,9 +47,9 @@ test('a bot rebalance applies only to the bot, uses real quote timestamps, and r
 test('risk guard and missing data hold the bot in cash or its copied holdings; stop during a check prevents fills',async()=>{
  const {api,state,fresh,calm}=setup();
  api.startStockBot('three','once',now);fresh();
- let result=await api.tickStockBot(now+300000,async()=>({assets:[{change:9,trend:20,caution:true}],headlines:[]}));
+ let result=await api.tickStockBot(now+300000,async keys=>({assets:keys.map(key=>({key,change:9,trend:20,caution:true})),headlines:[]}));
  assert.equal(result,false);assert.equal(state.bot.status,'review');assert.equal(state.bot.trades.length,0);
- result=await api.tickStockBot(now+300001,async()=>({assets:[{change:null,trend:null,caution:false}],headlines:[]}));
+ result=await api.tickStockBot(now+300001,async keys=>({assets:keys.map(key=>({key,change:null,trend:null,caution:false})),headlines:[]}));
  assert.equal(result,false);assert.equal(state.bot.status,'history');
  assert.equal(state.bot.cash,400);
  let finish;
@@ -72,4 +72,38 @@ test('ticker-specific recent news strengthens the guard, but broad news alone is
  assert.equal(facts.assets[0].caution,true);
  const without=api.compileBotEvidence(['AMD'],[{status:'fulfilled',value:sample}],[news[1]],now);
  assert.equal(without.assets[0].caution,false);
+});
+
+
+test('fixed modes differ and SMART preserves cash and risk mix while making only one bounded tilt',async()=>{
+ const {api,state,all,fresh}=setup();
+ assert.equal(api.BOT_MODE_TARGETS.aggressive.BTC,.15);
+ assert.equal(api.BOT_MODE_TARGETS.moderate.BND,.20);
+ assert.equal(api.BOT_MODE_TARGETS.defensive.BND+api.BOT_MODE_TARGETS.defensive.SGOV,.70);
+ all.META={price:100,time:now-60000,source:'Yahoo Finance',reference:true};
+ api.startStockBot('smart','daily',now);
+ assert.equal(state.bot.style.cash,.40);
+ assert.equal(state.bot.style.weights.AMD,.25);
+ assert.equal(state.bot.style.weights.BTC,.35);
+ assert.match(state.bot.style.label,/40% cash/);
+ fresh();
+ const goodEvidence=async keys=>({time:now,assets:keys.map(key=>({key,change:1,trend:key==='META'?10:1,volatility:1,caution:false})),headlines:[]});
+ assert.equal(await api.tickStockBot(now+300000,goodEvidence),true);
+ assert.match(state.bot.review.decision,/AMD to META/);
+ assert.ok(state.bot.cash>=400);
+ assert.equal(state.bot.holdings.BTC,.005);
+ assert.ok(state.bot.holdings.META>0&&state.bot.holdings.META*100<=50);
+ assert.equal(state.holdings.AMD,1.25);assert.equal(state.cash,400);
+ assert.ok(api.parseBot(JSON.parse(JSON.stringify(state.bot)),state));
+});
+test('SMART does not chase a higher-risk asset or trade when no peer is clearly stronger',async()=>{
+ const {api,state,fresh}=setup();
+ api.startStockBot('smart','daily',now);fresh();
+ const plan=api.smartTargets(state.bot.style,[
+  {key:'AMD',trend:3,volatility:1},{key:'META',trend:30,volatility:12},
+  {key:'BTC',trend:30,volatility:.1},{key:'BND',trend:10,volatility:.1}]);
+ assert.equal(plan.tilt,null);
+ const same=async keys=>({assets:keys.map(key=>({key,change:1,trend:2,volatility:1,caution:false})),headlines:[]});
+ assert.equal(await api.tickStockBot(now+300000,same),true);
+ assert.equal(state.bot.status,'aligned');assert.equal(state.bot.trades.length,0);
 });
