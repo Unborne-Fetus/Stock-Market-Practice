@@ -140,8 +140,8 @@ test('investment rows expose paid and current worth, direction, and hover or tap
   }
   const getElementById=id=>{if(!byId.has(id))byId.set(id,Object.assign(element('div'),{id}));return byId.get(id)};
   const document={getElementById,createElement:element,createElementNS:(ns,tag)=>Object.assign(element(tag),{namespaceURI:ns})};
-  const ctx=vm.createContext({console,document,window:{innerWidth:320,innerHeight:570}});
-  vm.runInContext(source+"\nglobalThis.run=(session,quotes)=>{s=session;q=quotes;renderHoldings()};",ctx);
+  const ctx=vm.createContext({console,document,setTimeout:()=>0,clearTimeout:()=>{},window:{innerWidth:320,innerHeight:570}});
+  vm.runInContext(source+"\nchart=()=>{};globalThis.run=(session,quotes)=>{s=session;q=quotes;renderHoldings()};",ctx);
   const last={AMD:{price:125,time:1000},NVDA:{price:80,time:1000}};
   ctx.run({ended:1000,holdings:{AMD:2,NVDA:1},last,trades:[
     {symbol:'AMD',side:'buy',qty:2,fill:100,fee:2},{symbol:'NVDA',side:'buy',qty:1,fill:100,fee:1}
@@ -163,4 +163,50 @@ test('investment rows expose paid and current worth, direction, and hover or tap
   assert.match(tip.children[1].textContent,/-\$21\.00 \(-20\.79%\)/);
   button.events.click();
   assert.equal(tip.hidden,true);
+});
+
+
+test('portfolio chart switches to the selected asset and ignores out-of-order responses',async()=>{
+  const responses=new Map(),elements=new Map();let tick,trace=null;
+  const window={StockHistoryEvents:{formatDay:d=>d}};
+  const document={getElementById(id){
+    if(!elements.has(id))elements.set(id,{setAttribute(k,v){this[k]=v}});
+    return elements.get(id);
+  }};
+  const ctx=vm.createContext({document,window,setTimeout:cb=>{tick=cb},clearTimeout:()=>{},setTrace:x=>{trace=JSON.parse(JSON.stringify(x))},
+    fetchHolding:key=>new Promise((res,rej)=>responses.set(key,[res,rej]))});
+  vm.runInContext(source+"\nchart=(_,series)=>setTrace(series);holdingPriceHistory=fetchHolding;s={history:[{value:50,bench:55},{value:61,bench:58}]};globalThis.preview=showHoldingChart;globalThis.restore=stopHoldingChart;",ctx);
+  const caption=document.getElementById('portfolio-chart-caption'),benchmark=document.getElementById('portfolio-benchmark');
+  ctx.preview('AMD');const amd=tick();
+  assert.equal(benchmark.hidden,true);
+  assert.match(caption.textContent,/AMD.*Loading/);
+  ctx.preview('NVDA');const nvda=tick();
+  responses.get('NVDA')[0]([{date:'2026-11-30',value:100},{date:'2026-12-01',value:90}]);await nvda;
+  assert.deepEqual(trace,[[100,90]]);
+  assert.match(caption.textContent,/NVDA.*-10\.00%/);
+  responses.get('AMD')[0]([{date:'2026-11-30',value:20},{date:'2026-12-01',value:30}]);await amd;
+  assert.deepEqual(trace,[[100,90]]);
+  ctx.restore();
+  assert.deepEqual(trace,[[50,61],[55,58]]);
+  assert.equal(caption.textContent,'Total portfolio value');
+  assert.equal(benchmark.hidden,false);
+  ctx.preview('KO');const ko=tick();
+  responses.get('KO')[1](new Error('offline'));await ko;
+  assert.deepEqual(trace,[]);
+  assert.match(caption.textContent,/KO.*unavailable/);
+});
+
+test('hover history shows recent real daily prices, uses the archive when needed, and shares requests',async()=>{
+  const history=require('../history-events.js'),now=Date.UTC(2026,11,10,20),day=86400000;
+  const ctx=vm.createContext({window:{StockHistoryEvents:history},Date,document:{getElementById:()=>({})},
+    fakeFeed:async()=>({history:{AMD:[[now-2*day,95],[now-3*day,100],[now-day,98],[now+day,800],[now-40*day,1000]],KO:[[now-35*day,32]]}}),
+    archive:async key=>{assert.equal(key,'KO');return [[now-8*day,62],[now-9*day,60]]},
+    coin:async url=>{assert.match(url,/BTC-USD\/candles/);return [[(now-day)/1000,0,0,0,92000],null,[(now-2*day)/1000,0,0,0,90000]]}
+  });
+  vm.runInContext(source+'\nmarketFeed=fakeFeed;longHistory=archive;get=coin;globalThis.preview=holdingPriceHistory;',ctx);
+  const amd=ctx.preview('AMD',now);
+  assert.equal(amd,ctx.preview('AMD',now+1000));
+  assert.deepEqual(Array.from(await amd,p=>p.value),[100,95,98]);
+  assert.deepEqual(Array.from(await ctx.preview('KO',now),p=>p.value),[60,62]);
+  assert.deepEqual(Array.from(await ctx.preview('BTC',now),p=>p.value),[90000,92000]);
 });

@@ -72,8 +72,82 @@ function holdingPerformance(state,key,quote) {
   return {quantity,worth,basis,average:basis===null?null:basis/quantity,gain,percent:gain===null?null:gain/basis*100};
 }
 
+const portfolioChartLabel='Observed portfolio value. Rising sections are green; falling sections are red. Dashed gray is the S&P 500.';
+const holdingHistories=new Map();
+let holdingChartKey=null,holdingChartRequest=0,holdingChartTimer=null;
+function renderPortfolioChart(){
+  const history=s?.history||[];
+  $('portfolio-chart-caption').textContent='Total portfolio value';
+  $('portfolio-benchmark').hidden=false;
+  $('chart').setAttribute('aria-label',portfolioChartLabel);
+  chart('chart',[history.map(x=>x.value),history.map(x=>x.bench)]);
+}
+function stopHoldingChart(){
+  if(holdingChartKey===null)return;
+  holdingChartKey=null;
+  ++holdingChartRequest;
+  clearTimeout(holdingChartTimer);
+  renderPortfolioChart();
+}
+function holdingPriceHistory(key,now=Date.now()){
+  const cached=holdingHistories.get(key);
+  if(cached&&now<cached.until)return cached.request;
+  const since=now-30*DAY;
+  const request=(async()=>{
+    const audit=window.StockHistoryEvents;
+    const observed=raw=>audit.observations((Array.isArray(raw)?raw:[]).filter(r=>Array.isArray(r)&&num(r[0])&&r[0]>=since&&r[0]<=now&&num(r[1])&&r[1]>0),CATEGORIES[key]);
+    let points;
+    if(cryptoAsset(key)){
+      const url='https://api.exchange.coinbase.com/products/'+key+'-USD/candles?granularity=86400';
+      const candles=await get(url+'&start='+encodeURIComponent(new Date(since).toISOString())+'&end='+encodeURIComponent(new Date(now).toISOString()));
+      if(!Array.isArray(candles))throw Error('Price history unavailable');
+      points=observed(candles.filter(Array.isArray).map(c=>[c[0]*1000,c[4]]));
+    }else{
+      const recent=(await marketFeed().catch(()=>null))?.history?.[key];
+      points=observed(recent);
+      if(points.length<2)points=observed(await longHistory(key));
+    }
+    if(points.length<2)throw Error('Not enough recent prices');
+    return points;
+  })();
+  const entry={until:now+300000,request,points:null};
+  holdingHistories.set(key,entry);
+  request.then(points=>{entry.points=points},()=>{if(holdingHistories.get(key)===entry)holdingHistories.delete(key)});
+  return request;
+}
+function showHoldingChart(key){
+  if(holdingChartKey===key)return;
+  holdingChartKey=key;
+  const id=++holdingChartRequest;
+  clearTimeout(holdingChartTimer);
+  const caption=$('portfolio-chart-caption'),svg=$('chart');
+  $('portfolio-benchmark').hidden=true;
+  function draw(points){
+    if(id!==holdingChartRequest)return;
+    const first=points[0],last=points.at(-1);
+    const range=window.StockHistoryEvents.formatDay(first.date)+' – '+window.StockHistoryEvents.formatDay(last.date);
+    caption.textContent=key+' · Market price · '+range+' · '+pct((last.value/first.value-1)*100);
+    svg.setAttribute('aria-label',key+' market price from '+range+', '+money(first.value)+' to '+money(last.value));
+    chart('chart',[points.map(p=>p.value)]);
+  }
+  const cached=holdingHistories.get(key);
+  if(cached?.points&&cached.until>Date.now()){draw(cached.points);return}
+  caption.textContent=key+' · Loading 30-day price history…';
+  svg.setAttribute('aria-label',key+' price history is loading');
+  chart('chart',[]);
+  holdingChartTimer=setTimeout(async()=>{
+    try{
+      draw(await holdingPriceHistory(key));
+    }catch{
+      if(id!==holdingChartRequest)return;
+      caption.textContent=key+' · Recent price history unavailable';
+      svg.setAttribute('aria-label',caption.textContent);
+    }
+  },120);
+}
+
 let holdingAnchor=null,holdingPinned=false;
-function hideHoldingPerformance(){
+function hideHoldingPerformance(restoreChart=true){
   const tip=$('holding-performance');
   if(holdingAnchor){
     holdingAnchor.setAttribute('aria-expanded','false');
@@ -81,11 +155,13 @@ function hideHoldingPerformance(){
   }
   holdingAnchor=null;holdingPinned=false;
   tip.hidden=true;
+  if(restoreChart)stopHoldingChart();
 }
 function showHoldingPerformance(button,key,detail,quote,pinned=false){
   const tip=$('holding-performance');
-  if(holdingAnchor!==button)hideHoldingPerformance();
+  if(holdingAnchor!==button)hideHoldingPerformance(false);
   holdingAnchor=button;holdingPinned=pinned;
+  showHoldingChart(key);
   const title=document.createElement('strong');
   title.textContent=A[key][0]===key?key:A[key][0]+' ('+key+')';
   const summary=document.createElement('strong');
@@ -170,9 +246,14 @@ function renderHoldings(){
 
 function initHoldingPerformance(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&holdingAnchor)hideHoldingPerformance()});
-  document.addEventListener('pointerdown',e=>{if(holdingAnchor&&!e.target.closest('.holding-trigger'))hideHoldingPerformance()});
-  window.addEventListener('scroll',()=>{if(holdingAnchor)hideHoldingPerformance()},true);
-  window.addEventListener('resize',()=>{if(holdingAnchor)hideHoldingPerformance()});
+  document.addEventListener('click',e=>{if(holdingAnchor&&!e.target.closest('.holding-trigger'))hideHoldingPerformance()});
+  function dismissPositionedTip(){
+    if(!holdingAnchor)return;
+    if(holdingPinned)$('holding-performance').hidden=true;
+    else hideHoldingPerformance();
+  }
+  window.addEventListener('scroll',dismissPositionedTip,true);
+  window.addEventListener('resize',dismissPositionedTip);
   window.addEventListener('hashchange',()=>{if(holdingAnchor)hideHoldingPerformance()});
 }
 
@@ -219,7 +300,7 @@ function renderResearchQuote(){
   $('research-asof').textContent=x?(x.source||(cryptoAsset(k)?'Coinbase':'Market feed'))+' · '+time(x.time)+' · '+quoteLabel(k,x):'Price unavailable. Retrying automatically.';
 }
 function renderMarket(){let list=matchingAssets($('asset-search').value,$('asset-category').value);rows('quotes',list.map(k=>[k,money(q[k]?.price),pct(q[k]?.change)]));$('asset-count').textContent=list.length+' of '+K.length+' investments';if(!list.length){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.className='empty-row';td.textContent='No matching investments.';tr.append(td);$('quotes').append(tr)}}
-function render(){let v=value(),profit=s?v-s.initial:NaN;$('value').textContent=money(v);$('profit').textContent=s?money(profit)+' ('+pct(profit/s.initial*100)+')':'—';$('profit').className=profit>=0?'up':'down';$('cash').textContent=money(s?.cash);$('elapsed').textContent=s?Math.min(30,Math.max(0,Math.floor(((s.ended||Date.now())-s.start)/DAY)))+' / 30':'—';let h=s?.history||[],b=h.at(-1)?.bench;$('bench').textContent=s&&num(b)?pct((b/s.initial-1)*100):'—';let peak=0,dd=0;for(let x of h){peak=Math.max(peak,x.value);if(peak>0)dd=Math.min(dd,x.value/peak-1)}$('drawdown').textContent=s?pct(dd*100):'—';$('session').textContent=s?(s.ended?'Practice finished':'Ends '+new Date(s.start+30*DAY).toLocaleDateString()):'Not started';$('start').disabled=!!s&&!s.ended;$('start').textContent=s?.ended?'Start new practice':'Start 30-day practice';chart('chart',[h.map(x=>x.value),h.map(x=>x.bench)]);renderHoldings();renderMarket();renderResearchQuote();let moves=K.filter(k=>num(q[k]?.change)).sort((a,b)=>q[b].change-q[a].change);$('highlights').textContent=moves.length?'Largest observed rise: '+moves[0]+' '+pct(q[moves[0]].change)+' · largest observed decline: '+moves.at(-1)+' '+pct(q[moves.at(-1)].change):'No market moves available.';rows('trades',(s?.trades||[]).slice(-100).reverse().map(t=>[new Date(t.time).toLocaleDateString(),t.side==='buy'?'Buy':'Sell',t.symbol,money(t.qty*t.fill)]));updateLayout()}
+function render(){let v=value(),profit=s?v-s.initial:NaN;$('value').textContent=money(v);$('profit').textContent=s?money(profit)+' ('+pct(profit/s.initial*100)+')':'—';$('profit').className=profit>=0?'up':'down';$('cash').textContent=money(s?.cash);$('elapsed').textContent=s?Math.min(30,Math.max(0,Math.floor(((s.ended||Date.now())-s.start)/DAY)))+' / 30':'—';let h=s?.history||[],b=h.at(-1)?.bench;$('bench').textContent=s&&num(b)?pct((b/s.initial-1)*100):'—';let peak=0,dd=0;for(let x of h){peak=Math.max(peak,x.value);if(peak>0)dd=Math.min(dd,x.value/peak-1)}$('drawdown').textContent=s?pct(dd*100):'—';$('session').textContent=s?(s.ended?'Practice finished':'Ends '+new Date(s.start+30*DAY).toLocaleDateString()):'Not started';$('start').disabled=!!s&&!s.ended;$('start').textContent=s?.ended?'Start new practice':'Start 30-day practice';renderHoldings();renderPortfolioChart();renderMarket();renderResearchQuote();let moves=K.filter(k=>num(q[k]?.change)).sort((a,b)=>q[b].change-q[a].change);$('highlights').textContent=moves.length?'Largest observed rise: '+moves[0]+' '+pct(q[moves[0]].change)+' · largest observed decline: '+moves.at(-1)+' '+pct(q[moves.at(-1)].change):'No market moves available.';rows('trades',(s?.trades||[]).slice(-100).reverse().map(t=>[new Date(t.time).toLocaleDateString(),t.side==='buy'?'Buy':'Sell',t.symbol,money(t.qty*t.fill)]));updateLayout()}
 function link(){let k=$('historySymbol').value;const period=$('period');for(const option of period.querySelectorAll('[data-stock-only]'))option.disabled=option.hidden=cryptoAsset(k);if(cryptoAsset(k)&&+period.value>180)period.value='180';$('research-description').textContent=DESCRIPTIONS[k]||'';$('historyLink').href='https://finance.yahoo.com/quote/'+(cryptoAsset(k)?k+'-USD':k)+'/history/';renderResearchQuote()}
 let refreshChartMarkers=()=>{};
 function renderHistoryMoves(observed, moves, kind){
