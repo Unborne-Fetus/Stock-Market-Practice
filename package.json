@@ -22,6 +22,7 @@
       "class.js",
       "news-ticker.js",
       "congress.js",
+      "history-events.js",
       "desktop.cjs",
       "preload.cjs",
       "package.json"

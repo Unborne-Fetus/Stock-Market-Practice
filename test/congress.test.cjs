@@ -21,3 +21,15 @@ test('find stock and member together; sales include partial sales', () => {
   assert.ok(!filtered(trades, sale.ticker, 'Buy').includes(sale));
   assert.deepEqual(filtered(trades, 'non-existent-example-code', ''), []);
 });
+
+test('selected-chart ticker matches exactly and composes with query and action', () => {
+  const trades = [
+    {ticker:'CAT', asset:'Caterpillar', member:'Morgan Hill', district:'CA01', action:'Buy'},
+    {ticker:'CAT', asset:'Caterpillar', member:'Jules Lane', district:'CA02', action:'Partial sale'},
+    {ticker:'CATX', asset:'Catapult', member:'Morgan Hill', district:'CA01', action:'Buy'},
+  ];
+  assert.deepEqual(filtered(trades, 'morgan', '', 'CAT'), [trades[0]]);
+  assert.deepEqual(filtered(trades, '', 'Sell', 'CAT'), [trades[1]]);
+  assert.deepEqual(filtered(trades, 'morgan', '', ''), [trades[0], trades[2]]);
+  assert.deepEqual(filtered(trades, '', '', 'MISSING'), []);
+});

@@ -19,9 +19,10 @@
       .sort((a, b) => b.filedDate.localeCompare(a.filedDate) || b.tradeDate.localeCompare(a.tradeDate));
   }
 
-  function filtered(trades, query, action) {
+  function filtered(trades, query, action, selectedTicker = '') {
     const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
     return trades.filter(t => {
+      if (selectedTicker && t.ticker !== selectedTicker) return false;
       if (action && t.action !== action && !(action === 'Sell' && t.action === 'Partial sale')) return false;
       const line = [t.member, t.asset, t.ticker, t.district].join(' ').toLowerCase();
       return terms.every(term => line.includes(term));
@@ -33,9 +34,23 @@
 
   function mount() {
     const list = byId('congress-results'), status = byId('congress-status'), search = byId('congress-search');
-    if (!list || !status || !search) return;
+    const details = byId('congress-details'), chartSymbol = byId('historySymbol');
+    const selected = byId('congress-selected-stock');
+    if (!list || !status || !search || !details) return;
     const action = byId('congress-action'), prev = byId('congress-prev'), next = byId('congress-next');
-    let all = [], snapshot = null, page = 0, loading = false;
+    let all = [], snapshot = null, page = 0, loading = false, limitToStock = false;
+    function chartTicker() {
+      const ticker = chartSymbol?.value ?? '';
+      return /^[A-Z][A-Z0-9.$-]{0,12}$/.test(ticker) ? ticker : '';
+    }
+    function updateStockButton() {
+      if (!selected) return;
+      const ticker = chartTicker();
+      selected.hidden = !ticker;
+      if (!ticker) limitToStock = false;
+      selected.textContent = ticker ? 'Show trades for ' + ticker : 'Show trades for selected stock';
+      selected.setAttribute('aria-pressed', String(limitToStock));
+    }
     const add = (parent, tag, text) => {
       const node = document.createElement(tag);
       if (text !== undefined) node.textContent = text;
@@ -56,7 +71,8 @@
     };
     function draw() {
       if (!snapshot) return;
-      const matches = filtered(all, search.value, action.value);
+      const ticker = limitToStock ? chartTicker() : '';
+      const matches = filtered(all, search.value, action.value, ticker);
       const pages = Math.max(1, Math.ceil(matches.length / size));
       page = Math.max(0, Math.min(page, pages - 1));
       const contents = document.createDocumentFragment();
@@ -64,13 +80,13 @@
       list.replaceChildren(contents);
       const checked = Date.parse(snapshot.checkedAt), old = Date.now() - checked > 3 * 86400000;
       status.textContent = (matches.length ? matches.length + ' reported trade' + (matches.length === 1 ? '' : 's') : 'No matches') +
-        ' · ' + (old ? 'Saved snapshot from ' : 'Last checked ') + day(checked);
+        (ticker ? ' for ' + ticker : '') + ' · ' + (old ? 'Saved snapshot from ' : 'Last checked ') + day(checked);
       byId('congress-pages').hidden = pages <= 1;
       byId('congress-page-info').textContent = (page + 1) + ' / ' + pages;
       prev.disabled = page === 0; next.disabled = page + 1 >= pages;
     }
     async function load() {
-      if (location.hash !== '#page-congress' || loading || snapshot) return;
+      if ((!details.open && location.hash !== '#page-congress') || loading || snapshot) return;
       loading = true;
       status.textContent = 'Loading recent filings…';
       try {
@@ -91,7 +107,26 @@
     action.addEventListener('change', () => {page = 0; draw();});
     prev.addEventListener('click', () => {page--; draw();});
     next.addEventListener('click', () => {page++; draw();});
+    selected?.addEventListener('click', () => {
+      if (!chartTicker()) return;
+      limitToStock = !limitToStock;
+      page = 0;
+      updateStockButton();
+      draw();
+    });
+    chartSymbol?.addEventListener('change', () => {
+      const wasLimited = limitToStock;
+      updateStockButton();
+      if (wasLimited) {page = 0; draw();}
+    });
+    details.addEventListener('toggle', () => {
+      if (details.open) {
+        updateStockButton();
+        load();
+      }
+    });
     window.addEventListener('hashchange', load);
+    updateStockButton();
     load();
   }
   document.addEventListener('DOMContentLoaded', mount, {once:true});

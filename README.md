@@ -3,7 +3,7 @@
 Public, MIT-licensed classroom paper-trading simulator. All money is fictional. No brokerage accounts, real orders, borrowing, or investment recommendations.
 
 ## Student use
-The student workspace has four compact tabs: My money, Explore, Class and Congress trades. Start an experiment with a fictional USD balance, then practice fractional buys and sells manually. Automatic trading is temporarily disabled; existing saved experiments retain their holdings and cash. Prices refresh automatically. A completed session can be replaced by starting a new practice.
+The student workspace has three compact tabs: My money, Explore and Class. Start an experiment with a fictional USD balance, then practice fractional buys and sells manually. Automatic trading is temporarily disabled; existing saved experiments retain their holdings and cash. Prices refresh automatically. A completed session can be replaced by starting a new practice.
 
 - 30 calendar days; five-minute quote polling while the app is open. No background trades when closed and no invented historical trades.
 - Stocks, stock ETFs, bond ETFs and BTC/ETH; watchlist, market highlights, historical chart, experimental statistical projections and provider news.
@@ -19,8 +19,11 @@ The header news ticker rotates real stock-market headlines every 14 seconds. Pla
 
 The collector can also be run with `node scripts/market-data.cjs /tmp/market.json [previous-market.json]`. The Yahoo chart endpoint is a public, unofficial interface and may change or be rate-limited. It is collected by GitHub Actions, so students do not need cross-origin access to Yahoo or a provider account.
 
+## Large price moves
+Explore marks close-to-close moves of at least 4% for stocks, 2% for funds and 7% for crypto. Select a dot or the matching date below the chart to see the signed move and any verified context. The small, source-linked catalog uses the market session that reacted, including the next trading session for after-hours news. It does not infer causes from headlines or treat a related event as the only cause. Unmatched moves are explicitly labeled as unverified.
+
 ## Reported congressional trades
-The free classroom site shows a bounded educational sample of stock transactions from recent electronically readable U.S. House Periodic Transaction Reports. Each row links to the Clerk’s original PDF and preserves the trade date, separate filing date, reported amount range and any listed family ownership category. Search by name or ticker and filter by action. This is not a holdings tracker, complete archive or investment signal; amendments, scanned filings, and other securities may not appear. Senate filings are linked to the official site, not copied into the table.
+Expand **Reported congressional trades** in Explore, or use **View congressional trades** by the chart to filter to its selected ticker. The free classroom site shows a bounded educational sample of stock transactions from recent electronically readable U.S. House Periodic Transaction Reports. Each row links to the Clerk’s original PDF and preserves the trade date, separate filing date, reported amount range and any listed family ownership category. Search by name or ticker and filter by action. This is not a holdings tracker, complete archive or investment signal; amendments, scanned filings, and other securities may not appear. Senate filings are linked to the official site, not copied into the table.
 
 The web workflow checks official House filings daily and keeps the previous dated snapshot on failure, without a provider account or API key. Local development uses the bundled dated snapshot; the Windows app reads the hosted snapshot. Respect the limits on reuse in 5 U.S.C. § 13107.
 

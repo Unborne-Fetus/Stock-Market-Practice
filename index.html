@@ -21,8 +21,8 @@ main{max-width:1080px;padding:0 14px 16px}header{padding:9px 0}h1{font-size:18px
 .tabs a:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
 .tabs a:hover{border-color:var(--line)}
 .page{display:none}
-.page:target,main:not(:has(.page:target)) #page-trade{display:block}
-main:not(:has(.page:target)) #tab-trade,main:has(#page-trade:target) #tab-trade,main:has(#page-market:target) #tab-market,main:has(#page-class:target) #tab-class,main:has(#page-congress:target) #tab-congress{background:var(--fg);color:var(--bg)}
+.page:target,main:not(:has(.page:target)):not(:has(#page-congress:target)) #page-trade,main:has(#page-congress:target) #page-market{display:block}
+main:not(:has(.page:target)):not(:has(#page-congress:target)) #tab-trade,main:has(#page-trade:target) #tab-trade,main:has(#page-market:target) #tab-market,main:has(#page-class:target) #tab-class,main:has(#page-congress:target) #tab-market{background:var(--fg);color:var(--bg)}
 /* Older browsers without :has still get all panels, and native links jump to them. */
 @supports not selector(:has(*)){.page{display:block}}
 @media(max-width:760px){.tabs a{font-size:13px;padding:7px 8px}}
@@ -37,7 +37,9 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 @media(max-width:900px){header{grid-template-columns:minmax(0,1fr) auto;gap:8px}.header-actions{grid-column:2;grid-row:1}#news-link{-webkit-line-clamp:3}.news-ticker{grid-column:1/-1;grid-row:2;border:1px solid var(--line);padding:7px 9px;background:var(--panel)}}
 .congress-filters{max-width:540px}.congress-list{display:grid;list-style:none;padding:0;margin:8px 0}.congress-list li{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.85fr) minmax(0,1.15fr) auto;gap:8px 14px;align-items:start;padding:9px 0;border-top:1px solid var(--line)}.congress-list strong,.congress-list small{display:block;overflow-wrap:anywhere}.congress-list a{font-size:12px}.congress-sources{margin-top:8px}.congress-page-controls{justify-content:space-between}
 @media(max-width:650px){.congress-list li{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px}.congress-list li>a{justify-self:start}.congress-filters{grid-template-columns:minmax(0,1fr) minmax(108px,.55fr)}}
-</style><script src="app.js?v=20261209-stock-news" defer></script><script src="news-ticker.js?v=20261209-stock-news" defer></script><script src="congress.js?v=1" defer></script></head>
+.congress-details{margin-top:8px;border:1px solid var(--line);padding:9px}.congress-details>summary{font-size:14px;line-height:1.45}.congress-details[open]>summary{margin-bottom:8px}.congress-details section{border:0;padding:0}.congress-details button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.history-moves{margin:6px 0 8px}.history-moves .notice{margin:6px 0}.history-move-list{display:flex;gap:6px;overflow:auto;margin:6px -1px;padding:2px 2px 6px}.history-move-list button{white-space:nowrap;font-size:12px;min-height:32px}.history-move-list button[aria-pressed=true]{background:var(--fg);color:var(--bg)}.history-marker{cursor:pointer}.history-marker circle{stroke:var(--bg);stroke-width:2}.history-marker.selected circle{stroke:var(--fg);stroke-width:3}.history-move-note{overflow-wrap:anywhere}.history-move-note a{display:inline-block;margin-top:2px;font-size:12px}
+</style><script src="history-events.js?v=1" defer></script><script src="app.js?v=20261210-explore" defer></script><script src="news-ticker.js?v=20261209-stock-news" defer></script><script src="congress.js?v=1" defer></script></head>
 <body><main>
 <header><div><h1>Stock Market Practice</h1></div>
 <aside id="news-ticker" class="news-ticker" aria-label="Stock market news" data-state="loading">
@@ -55,7 +57,6 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <a href="#page-trade" role="tab" id="tab-trade" aria-controls="page-trade" aria-selected="true" data-tab="trade">My money</a>
 <a href="#page-market" role="tab" id="tab-market" aria-controls="page-market" aria-selected="false" data-tab="market">Explore</a>
 <a href="#page-class" role="tab" id="tab-class" aria-controls="page-class" aria-selected="false" data-tab="class">Class</a>
-<a href="#page-congress" role="tab" id="tab-congress" aria-controls="page-congress" aria-selected="false" data-tab="congress">Congress trades</a>
 </nav>
 <div class="page" id="page-trade" role="tabpanel" aria-labelledby="tab-trade"><div class="layout">
 <div class="stack">
@@ -71,8 +72,21 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <div class="page" id="page-market" role="tabpanel" aria-labelledby="tab-market"><div class="layout">
 <div class="stack"><section><div class="section-head"><h2>Investments</h2><span class="muted" id="asset-count"></span></div><div class="fields market-filters"><label>Search<input id="asset-search" type="search" placeholder="Name or symbol"></label><label>Category<select id="asset-category"><option>All</option><option>Technology</option><option>Consumer</option><option>Finance</option><option>Healthcare</option><option>Energy</option><option>Industry</option><option>Funds</option><option>Crypto</option></select></label></div><p id="highlights" class="notice">Refresh data to see observed daily moves.</p><small>Real reported prices, with source times. Prices may be delayed; after close, practice uses the last reported price.</small><div class="scroll asset-list"><table><thead><tr><th>Investment</th><th>Quote</th><th>Change</th></tr></thead><tbody id="quotes"></tbody></table></div></section>
 </div>
-<div class="stack"><section class="chart-section"><h2>Price over time</h2><div class="fields section-actions"><label class="wide">Asset<select id="historySymbol"></select></label><label class="native-chart">Period<select id="period"><option value="30">30 days</option><option value="90">90 days</option><option value="180">180 days</option></select></label><div class="native-chart"><label>&nbsp;</label><button id="history" class="full">Show chart</button></div></div><p id="research-description" class="muted"></p><div class="research-quote" aria-live="polite"><strong id="research-price">—</strong><span id="research-change"></span></div><p id="research-asof" class="muted"></p><div class="native-chart"><p id="historyStatus" class="muted"></p><svg id="historyChart" viewBox="0 0 900 160" role="img" aria-label="Historical price chart"></svg><details><summary>Daily prices</summary><div class="scroll history-scroll"><table><thead><tr><th>Date</th><th>Price</th></tr></thead><tbody id="historyRows"></tbody></table></div></details></div><div class="row section-actions"><a id="historyLink" target="_blank" rel="noopener noreferrer">More price history</a><button type="button" id="use-asset">Buy or sell this asset</button></div></section><section class="forecast-section"><h2>What might happen?</h2><p id="forecast" class="muted">Load history to calculate a historical model.</p><small>An example based on past prices, not a promise.</small></section></div>
-</div></div>
+<div class="stack"><section class="chart-section"><h2>Price over time</h2><div class="fields section-actions"><label class="wide">Asset<select id="historySymbol"></select></label><label class="native-chart">Period<select id="period"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="180">180 days</option></select></label><div class="native-chart"><label>&nbsp;</label><button id="history" class="full">Show chart</button></div></div><p id="research-description" class="muted"></p><div class="research-quote" aria-live="polite"><strong id="research-price">—</strong><span id="research-change"></span></div><p id="research-asof" class="muted"></p><div class="native-chart"><p id="historyStatus" class="muted"></p><svg id="historyChart" viewBox="0 0 900 160" role="img" aria-label="Historical price chart"></svg>
+<div id="history-moves" class="history-moves" hidden><h3>Large daily moves</h3><p id="history-move-summary" class="muted"></p><div id="history-move-list" class="history-move-list" aria-label="Price moves by date"></div><div id="history-move-note" class="notice history-move-note" aria-live="polite"></div></div>
+<details><summary>Daily prices</summary><div class="scroll history-scroll"><table><thead><tr><th>Date</th><th>Price</th></tr></thead><tbody id="historyRows"></tbody></table></div></details></div><div class="row section-actions"><a id="historyLink" target="_blank" rel="noopener noreferrer">More price history</a><button type="button" id="use-asset">Buy or sell this asset</button><button type="button" id="open-congress" aria-controls="congress-details">View congressional trades</button></div></section><section class="forecast-section"><h2>What might happen?</h2><p id="forecast" class="muted">Load history to calculate a historical model.</p><small>An example based on past prices, not a promise.</small></section></div>
+</div>
+<div id="page-congress" aria-hidden="true"></div><details class="congress-details" id="congress-details"><summary id="congress-summary">Reported congressional trades</summary><section aria-labelledby="congress-heading">
+<div class="section-head"><h2 id="congress-heading">Reported congressional trades</h2><span class="tag">U.S. House sample</span></div>
+<p class="muted">Recent stock trades in readable U.S. House filings. Filings can lag trades by up to 45 days, and dollar amounts are reported as ranges. This is not a list of current holdings.</p>
+<button type="button" id="congress-selected-stock" aria-pressed="false" hidden>Filter to selected stock</button>
+<div class="fields congress-filters"><label>Search member or stock<input id="congress-search" type="search" maxlength="80" placeholder="Name, ticker or company"></label><label>Transaction<select id="congress-action"><option value="">All</option><option>Buy</option><option>Sell</option><option>Partial sale</option><option>Exchange</option></select></label></div>
+<p id="congress-status" class="muted" role="status">Loading recent filings…</p>
+<ul class="congress-list" id="congress-results" aria-label="Reported stock trades"></ul>
+<div id="congress-pages" class="row congress-page-controls" hidden><button type="button" id="congress-prev">Previous</button><span id="congress-page-info" class="muted"></span><button type="button" id="congress-next">Next</button></div>
+<p class="row congress-sources"><a href="https://disclosures-clerk.house.gov/FinancialDisclosure/ViewSearch" target="_blank" rel="noopener noreferrer">All House filings</a> <span aria-hidden="true">·</span> <a href="https://efdsearch.senate.gov/search/home/" target="_blank" rel="noopener noreferrer">Search Senate filings</a></p>
+</section></details>
+</div>
 <div class="page" id="page-class" role="tabpanel" aria-labelledby="tab-class"><div class="layout">
 <section><h2>Class results</h2><p id="classStatus" role="status" class="muted">Join a class to see results.</p>
 <div class="scroll"><table><thead><tr><th>Student</th><th>Gain / loss</th><th>Days</th></tr></thead><tbody id="classRows"></tbody></table></div>
@@ -87,14 +101,5 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <button type="button" id="generateClass">New code</button><button class="primary" type="submit" id="createClass">Create class</button></form>
 <p class="muted">Copy the code after you create the class. Keep this browser to manage it.</p></details></section>
 </div></div>
-<div class="page" id="page-congress" role="tabpanel" aria-labelledby="tab-congress"><section aria-labelledby="congress-heading">
-<div class="section-head"><h2 id="congress-heading">Reported congressional trades</h2><span class="tag">U.S. House sample</span></div>
-<p class="muted">Recent stock trades in readable U.S. House filings. Filings can lag trades by up to 45 days, and dollar amounts are reported as ranges. This is not a list of current holdings.</p>
-<div class="fields congress-filters"><label>Search member or stock<input id="congress-search" type="search" maxlength="80" placeholder="Name, ticker or company"></label><label>Transaction<select id="congress-action"><option value="">All</option><option>Buy</option><option>Sell</option><option>Partial sale</option><option>Exchange</option></select></label></div>
-<p id="congress-status" class="muted" role="status">Loading recent filings…</p>
-<ul class="congress-list" id="congress-results" aria-label="Reported stock trades"></ul>
-<div id="congress-pages" class="row congress-page-controls" hidden><button type="button" id="congress-prev">Previous</button><span id="congress-page-info" class="muted"></span><button type="button" id="congress-next">Next</button></div>
-<p class="row congress-sources"><a href="https://disclosures-clerk.house.gov/FinancialDisclosure/ViewSearch" target="_blank" rel="noopener noreferrer">All House filings</a> <span aria-hidden="true">·</span> <a href="https://efdsearch.senate.gov/search/home/" target="_blank" rel="noopener noreferrer">Search Senate filings</a></p>
-</section></div>
 <footer class="footer"><span id="saved" role="status"></span><span class="muted"> · Practice money · Stocks: <a href="https://finance.yahoo.com/" target="_blank" rel="noopener noreferrer">Yahoo Finance</a> · Crypto: Coinbase · Prices may be delayed. Orders need a stock price from the last five days.</span></footer>
 </main><script src="class.js?v=20261209-class2" defer></script></body></html>

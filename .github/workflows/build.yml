@@ -8,6 +8,7 @@ on:
       - 'class.js'
       - 'news-ticker.js'
       - 'congress.js'
+      - 'history-events.js'
       - 'congress-data.json'
       - 'scripts/congress-data.py'
       - 'server.cjs'
@@ -38,7 +39,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check app.js && node --check class.js && node --check news-ticker.js && node --check congress.js && node --check server.cjs
+      - run: node --check app.js && node --check class.js && node --check news-ticker.js && node --check congress.js && node --check history-events.js && node --check server.cjs
       - run: node --test
       - name: Restore last successful Congress snapshot
         uses: actions/cache/restore@v4
@@ -72,16 +73,18 @@ jobs:
           cp class.js "public/class-${version}.js"
           cp news-ticker.js "public/news-ticker-${version}.js"
           cp congress.js "public/congress-${version}.js"
+          cp history-events.js "public/history-events-${version}.js"
           if [ -s .congress-cache/congress-data.json ]; then
             cp .congress-cache/congress-data.json public/congress-data.json
           else
             cp congress-data.json public/congress-data.json
           fi
-          sed -E "s@src=\"app\.js(\?[^\"]*)?\"@src=\"app-${version}.js\"@g; s@src=\"class\.js(\?[^\"]*)?\"@src=\"class-${version}.js\"@g; s@src=\"news-ticker\.js(\?[^\"]*)?\"@src=\"news-ticker-${version}.js\"@g; s@src=\"congress\.js(\?[^\"]*)?\"@src=\"congress-${version}.js\"@g; s@</footer>@ · Web build ${version}</footer>@" index.html > public/index.html
+          sed -E "s@src=\"app\.js(\?[^\"]*)?\"@src=\"app-${version}.js\"@g; s@src=\"class\.js(\?[^\"]*)?\"@src=\"class-${version}.js\"@g; s@src=\"news-ticker\.js(\?[^\"]*)?\"@src=\"news-ticker-${version}.js\"@g; s@src=\"congress\.js(\?[^\"]*)?\"@src=\"congress-${version}.js\"@g; s@src=\"history-events\.js(\?[^\"]*)?\"@src=\"history-events-${version}.js\"@g; s@</footer>@ · Web build ${version}</footer>@" index.html > public/index.html
           grep -Fq "app-${version}.js" public/index.html
           grep -Fq "class-${version}.js" public/index.html
           grep -Fq "news-ticker-${version}.js" public/index.html
           grep -Fq "congress-${version}.js" public/index.html
+          grep -Fq "history-events-${version}.js" public/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
