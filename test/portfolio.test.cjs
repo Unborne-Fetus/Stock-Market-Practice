@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8').replace(/\nboot\(\);\s*$/,'');
-function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={K,matchingAssets,stockQuote,eligible,quoteLabel,cfg,validate,order,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
+function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={K,matchingAssets,stockQuote,eligible,quoteLabel,cfg,validate,order,orderOptions,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
 const config={style:'manual',ratio:80,mono:'BTC',auto:'hold'};
 function state(){return {initial:1000,cash:1000,start:Date.now(),config,holdings:{},last:{},trades:[],history:[]}}
 test('manual mode is the only default and auto execution is absent',()=>{const e=engine();assert.equal(e.cfg().style,'manual');assert.doesNotMatch(source,/\bfunction rebalance\s*\(|\brebalance\s*\(\s*\)/);});
@@ -61,4 +61,20 @@ test('new stock trades survive the existing save format',()=>{
   e.order('SPY','buy',25,'Manual');
   const saved=JSON.parse(JSON.stringify({version:1,theme:'light',state:session}));
   assert.ok(e.validate(saved));assert.equal(saved.state.trades[0].source,'Yahoo Finance');
+});
+
+test('adjacent buy and sell controls are independently enabled and replace the side selector',()=>{
+  const e=engine(),s=state(),html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  assert.match(html,/class="order-actions[^"]*"[^>]*><button[^>]*id="trade"[^>]*>Practice buy<\/button><button[^>]*id="sell-trade"[^>]*>Practice sell/);
+  assert.doesNotMatch(html,/id="side"/);
+  e.set(s,{BTC:{price:100,time:Date.now()}});
+  assert.equal(e.orderOptions('BTC',25).buy,true);
+  assert.equal(e.orderOptions('BTC',25).sell,false);
+  e.order('BTC','buy',100,'test');
+  assert.equal(e.orderOptions('BTC',25).sell,true);
+  assert.equal(e.orderOptions('BTC',0).buy,false);
+  assert.equal(e.orderOptions('ETH',25).sell,false);
+  s.cash=0;
+  assert.equal(e.orderOptions('BTC',25).buy,false);
+  assert.equal(e.orderOptions('BTC',25).sell,true);
 });
