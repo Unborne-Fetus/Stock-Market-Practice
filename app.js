@@ -49,17 +49,39 @@ function plotGeometry(svg, prices) {
   svg.setAttribute('viewBox','0 0 '+w+' '+h);
   return {x:(i,length)=>pad+i*(w-2*pad)/Math.max(1,length-1),y:n=>h-pad-(n-lo)/(hi-lo)*(h-2*pad)};
 }
+// Group equally colored runs into paths so long charts stay cheap to draw.
+function chartPaths(values,plot,benchmark=false) {
+  const paths={};
+  let last=null,lastTone=null;
+  for(let i=0;i<values.length;i++){
+    const v=values[i];
+    if(!num(v)){last=null;lastTone=null;continue}
+    const point=plot.x(i,values.length).toFixed(2)+' '+plot.y(v).toFixed(2);
+    if(last){
+      const tone=benchmark?'benchmark':v>last.value?'gain':v<last.value?'loss':'flat';
+      const commands=paths[tone]||=[];
+      if(lastTone!==tone)commands.push('M'+last.point);
+      commands.push('L'+point);
+      lastTone=tone;
+    }
+    last={point,value:v};
+  }
+  return paths;
+}
 function chart(id,series) {
   chartTraces.set(id,series);
   const el=$(id),vals=series.flat().filter(num);
   el.replaceChildren();
   if(vals.length<2)return;
   const plot=plotGeometry(el,vals);
-  series.forEach((a,i)=>{
-    const p=document.createElementNS('http://www.w3.org/2000/svg','polyline');
-    p.setAttribute('points',a.map((v,j)=>num(v)?plot.x(j,a.length)+','+plot.y(v):'').filter(Boolean).join(' '));
-    p.setAttribute('fill','none');p.setAttribute('stroke',i?'gray':'currentColor');p.setAttribute('stroke-width','2');el.append(p);
-  });
+  for(let i=series.length-1;i>=0;i--){
+    for(const [tone,commands] of Object.entries(chartPaths(series[i],plot,i>0))){
+      const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+      p.setAttribute('class','chart-trace chart-'+tone);
+      p.setAttribute('d',commands.join(' '));
+      el.append(p);
+    }
+  }
 }
 
 function matchingAssets(search='',category='All'){let term=search.trim().toLowerCase();return K.filter(k=>(category==='All'||CATEGORIES[k]===category)&&(!term||(k+' '+A[k][0]+' '+CATEGORIES[k]+' '+DESCRIPTIONS[k]).toLowerCase().includes(term)))}
