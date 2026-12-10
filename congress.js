@@ -60,7 +60,61 @@
       .map(([action, count]) => ({action, count, percent: total ? 100 * count / total : 0}));
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = {readTrades, filtered, groupByMember, tradeBreakdown};
+  function amountRange(amount) {
+    const m = /^\$([\d,]+) – \$([\d,]+)$/.exec(amount);
+    if (!m) return null;
+    const [low, high] = m.slice(1).map(n => Number(n.replaceAll(',', '')));
+    return Number.isSafeInteger(low) && Number.isSafeInteger(high) && low > 0 && high >= low ? {low, high} : null;
+  }
+
+  function purchasesByTicker(trades) {
+    const tickers = new Map();
+    for (const trade of trades) {
+      if (trade.action !== 'Buy') continue;
+      let group = tickers.get(trade.ticker);
+      if (!group) {
+        group = {ticker:trade.ticker, asset:trade.asset, low:0, high:0, buys:[], complete:true};
+        tickers.set(trade.ticker, group);
+      }
+      const range = amountRange(trade.amount);
+      group.buys.push({date:trade.tradeDate, range});
+      if (!range) {group.complete = false; continue;}
+      group.low += range.low;
+      group.high += range.high;
+      if (!Number.isSafeInteger(group.low) || !Number.isSafeInteger(group.high)) group.complete = false;
+    }
+    return [...tickers.values()].sort((a,b) => b.high - a.high || a.ticker.localeCompare(b.ticker));
+  }
+
+  function ifHeldEstimate(group, prices, now = Date.now()) {
+    if (!group.complete || !group.buys.length || !Array.isArray(prices)) return null;
+    const formatted = new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(now);
+    const dateParts = Object.fromEntries(formatted.map(({type, value}) => [type, value]));
+    const marketDay = dateParts.year + '-' + dateParts.month + '-' + dateParts.day;
+    const maxAge = 10 * 86400000;
+    const history = new Map();
+    for (const point of prices) {
+      if (!Array.isArray(point)) continue;
+      const [stamp, close] = point;
+      if (!Number.isFinite(stamp) || stamp < 0 || stamp >= now || !Number.isFinite(close) || close <= 0) continue;
+      // These observations are the daily US trading-session prices, not live quotes.
+      const date = new Date(stamp).toISOString().slice(0,10);
+      if (date < marketDay) history.set(date, close);
+    }
+    const latest = [...history.keys()].sort().at(-1);
+    if (!latest || now - Date.parse(latest) > maxAge) return null;
+    let low = 0, high = 0;
+    for (const {date, range} of group.buys) {
+      if (date > latest || !history.has(date)) return null;
+      const move = history.get(latest) / history.get(date) - 1;
+      const first = range.low * move, second = range.high * move;
+      low += Math.min(first, second);
+      high += Math.max(first, second);
+    }
+    return Number.isFinite(low) && Number.isFinite(high) ? {low, high, latest} : null;
+  }
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = {readTrades, filtered, groupByMember, tradeBreakdown, amountRange, purchasesByTicker, ifHeldEstimate};
   if (typeof document === 'undefined') return;
 
   function mount() {
@@ -114,6 +168,76 @@
         add(bar, 'strong', String(count)).className = 'congress-chart-count';
       }
     }
+    const dollars = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD', maximumFractionDigits:0});
+    const usd = n => dollars.format(n);
+    const rangeText = (low, high, format=usd) => low === high ? format(low) : format(low) + ' to ' + format(high);
+    const signed = n => (n < 0 ? '−' : n > 0 ? '+' : '') + (n && Math.abs(n) < 1 ? '<$1' : usd(Math.abs(n)));
+    async function estimatePurchases(group, feed) {
+      if (!group.complete || !/^[A-Z][A-Z0-9.$-]{0,12}$/.test(group.ticker)) return null;
+      const recent = Array.isArray(feed?.history?.[group.ticker]) ? feed.history[group.ticker] : [];
+      const estimate = ifHeldEstimate(group, recent);
+      if (estimate || typeof longHistory !== 'function') return estimate;
+      const earliest = recent.find(p => Array.isArray(p) && Number.isFinite(p[0]))?.[0];
+      if (earliest && !group.buys.some(buy => Date.parse(buy.date + 'T23:59:59Z') < earliest)) return null;
+      try {
+        const archive = await longHistory(group.ticker);
+        return ifHeldEstimate(group, [...archive, ...recent]);
+      } catch { return null; }
+    }
+    function purchaseChart(card, trades) {
+      const groups = purchasesByTicker(trades);
+      if (!groups.length) return;
+      const chart = add(card, 'section');
+      chart.className = 'congress-trade-chart congress-purchase-chart';
+      add(chart, 'h3', 'Reported stock purchases');
+      add(chart, 'p', 'Reported dollars bought, not shares. The solid bar shows the minimum; the shaded part reaches the maximum.');
+      const max = Math.max(1, ...groups.filter(g=>g.complete).map(g=>g.high));
+      const bars = add(chart, 'ul');
+      chart.classList.add('congress-stock-bars');
+      bars.setAttribute('aria-label', 'Purchase ranges and hypothetical gains or losses by stock');
+      const results = groups.map(group => {
+        const row = add(bars, 'li');
+        row.className = 'congress-purchase-row';
+        row.dataset.ticker = group.ticker;
+        const label = add(row, 'div'); label.className = 'congress-purchase-label';
+        add(label, 'strong', group.ticker).title = group.asset;
+        add(label, 'span', group.complete ? rangeText(group.low, group.high) : 'Incomplete purchase range');
+        if (group.complete) {
+          const track = add(row, 'span'); track.className = 'congress-chart-track';
+          track.setAttribute('aria-hidden','true');
+          const extent = add(track, 'span'); extent.className = 'congress-purchase-extent';
+          extent.style.width = 100 * group.high / max + '%';
+          const minimum = add(extent, 'span'); minimum.className = 'congress-purchase-minimum';
+          minimum.style.width = 100 * group.low / group.high + '%';
+        }
+        const result = add(row,'small','If held: waiting for price history…');
+        result.className = 'congress-if-held';
+        return {group,result};
+      });
+      add(chart,'p','If held estimates gains or losses from each trade date’s closing price to the latest completed session available. It is not actual profit and excludes sales, dividends, taxes, and fees.');
+      let started = false;
+      async function refresh() {
+        if (started || !card.open || !card.isConnected) return;
+        started = true;
+        let feed;
+        try { if(typeof marketFeed === 'function') feed = await marketFeed(); } catch {}
+        for (let i=0;i<results.length && card.isConnected;i+=3) {
+          await Promise.all(results.slice(i,i+3).map(async ({group,result}) => {
+            let estimate;
+            try { estimate = await estimatePurchases(group, feed); } catch {}
+            if (!estimate) {
+              result.textContent = 'If held: not enough price history';
+              return;
+            }
+            result.textContent = 'If held: ' + rangeText(estimate.low, estimate.high, signed) + ' · through ' + day(estimate.latest);
+            result.classList.toggle('up', estimate.low >= 0 && estimate.high > 0);
+            result.classList.toggle('down', estimate.high <= 0 && estimate.low < 0);
+          }));
+        }
+      }
+      card.addEventListener('toggle', refresh);
+      if (card.open) queueMicrotask(refresh);
+    }
     const row = (doc, t) => {
       const li = add(doc, 'li');
       let cell = add(li, 'div');
@@ -141,6 +265,7 @@
         (group.tickers.length > 8 ? ' · +' + (group.tickers.length - 8) + ' more' : ''));
       preview.className = 'congress-member-tickers';
       tradeChart(card, group.rows, 'Reported trades for ' + group.member);
+      purchaseChart(card, group.rows);
       const rows = add(card, 'ul'); rows.className = 'congress-list';
       rows.setAttribute('aria-label', 'Matching transactions for ' + group.member);
       group.rows.forEach(t => row(rows, t));

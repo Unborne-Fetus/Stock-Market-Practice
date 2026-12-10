@@ -24,3 +24,9 @@ test('publishes selected archives and retains last verified price history on pro
   updates=await collectHistory(dir,{now:now+2e6,symbols:['AAPL'],request:async()=>assert.fail('The daily archive should be reused from cache')});
   assert.equal(updates.errors.length,0);
 });
+test('adds deduplicated filing-specific tickers without extending the practice catalog',()=>{
+  const {supplementalSymbols}=require('../scripts/history-data.cjs');
+  const sample={member:'Member',chamber:'U.S. House',district:'VA05',holder:'',ticker:'MU',tradeDate:'2026-12-01',filedDate:'2026-12-08',action:'Buy',amount:'$1,001 – $15,000',asset:'Micron Technology Common Stock',source:'https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/2026/1234567.pdf'};
+  const trades=[sample,sample,{...sample,ticker:'AAPL'},{...sample,ticker:'PLD',action:'Sell'},{...sample,ticker:'MMM',asset:'3M call option'},{...sample,ticker:'../TEST'}];
+  assert.deepEqual(supplementalSymbols({version:1,windowStart:'2026-12-01',checkedAt:'2026-12-09',trades}),['MU']);
+});

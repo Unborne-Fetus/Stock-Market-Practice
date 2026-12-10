@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path');
 const {SYMBOLS}=require('./market-data.cjs');
+const {readTrades}=require('../congress.js');
 const DAY=86400000, FRESH=18*60*60*1000;
 const providerSymbol=k=>k.replace('.','-');
 
@@ -23,7 +24,14 @@ function parseHistory(data,symbol,now=Date.now()){
   return {version:1,symbol,source:'Yahoo Finance',checkedAt:now,history};
 }
 
-async function collectHistory(directory,{request=fetch,now=Date.now(),symbols=SYMBOLS}={}){
+function supplementalSymbols(snapshot){
+  const catalog=new Set(SYMBOLS);
+  return [...new Set(readTrades(snapshot).filter(t=>t.action==='Buy'&&
+    /^[A-Z]{1,5}(?:[.-][A-Z]{1,2})?$/.test(t.ticker)&&!catalog.has(t.ticker)&&
+    !/\b(?:options?|warrants?|convertible notes?|put contracts?|call contracts?)\b/i.test(t.asset)
+  ).map(t=>t.ticker))].slice(0,100);
+}
+async function collectHistory(directory,{request=fetch,now=Date.now(),symbols=SYMBOLS,range='5y'}={}){
   await fs.mkdir(directory,{recursive:true});
   let index=0,updated=0,available=0;
   const errors=[];
@@ -35,7 +43,7 @@ async function collectHistory(directory,{request=fetch,now=Date.now(),symbols=SY
       const cached=saved?.version===1&&saved.symbol===symbol&&saved.source==='Yahoo Finance'&&Array.isArray(saved.history)&&saved.history.length>0;
       if(cached&&now-saved.checkedAt>=0&&now-saved.checkedAt<FRESH){available++;continue;}
       try{
-        const r=await request('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(providerSymbol(symbol))+'?range=5y&interval=1d',{
+        const r=await request('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(providerSymbol(symbol))+'?range='+range+'&interval=1d',{
           headers:{'User-Agent':'StockMarketPractice/1.0 (educational paper trading)','Accept':'application/json'},
           signal:AbortSignal.timeout(11000)
         });
@@ -59,9 +67,14 @@ async function collectHistory(directory,{request=fetch,now=Date.now(),symbols=SY
   return {updated,available,total:symbols.length,errors};
 }
 
-module.exports={parseHistory,collectHistory};
-if(require.main===module)collectHistory(process.argv[2]||'history').then(r=>{
+module.exports={parseHistory,collectHistory,supplementalSymbols};
+async function main(){
+  const directory=process.argv[2]||'history';
+  const filingSource=process.argv[3];
+  const options=filingSource?{symbols:supplementalSymbols(JSON.parse(await fs.readFile(filingSource,'utf8'))),range:'1y'}:undefined;
+  const r=await collectHistory(directory,options);
   for(const error of r.errors)console.warn(error);
-  console.log('Long history: '+r.available+'/'+r.total+' available, '+r.updated+' refreshed');
-  if(process.env.GITHUB_OUTPUT&&r.updated) return fs.appendFile(process.env.GITHUB_OUTPUT,'changed=true\n');
-}).catch(e=>{console.error(e.message);process.exitCode=1});
+  console.log((filingSource?'Supplemental House purchase history':'Long history')+': '+r.available+'/'+r.total+' available, '+r.updated+' refreshed');
+  if(process.env.GITHUB_OUTPUT&&r.updated) await fs.appendFile(process.env.GITHUB_OUTPUT,'changed=true\n');
+}
+if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1});

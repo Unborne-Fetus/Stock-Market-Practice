@@ -119,7 +119,14 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 .congress-chart-row[data-action=sell] .congress-chart-fill{background:var(--down)}
 .congress-chart-count{text-align:right;font-variant-numeric:tabular-nums}
 .history-move-list button .source-badge{font-size:10px;color:var(--muted);font-weight:500}.history-move-list button[data-sourced="true"]{flex-wrap:wrap}#history-move-evidence{min-height:44px;margin-bottom:5px}#history-move-evidence[aria-pressed="true"]{background:var(--panel);border-color:var(--fg)}
-</style><script src="history-events.js?v=1" defer></script><script src="app.js?v=20261210-explore" defer></script><script src="news-ticker.js?v=20261209-stock-news" defer></script><script src="congress.js?v=1" defer></script></head>
+.congress-purchase-row{display:grid;gap:4px;padding:5px 0}
+.congress-purchase-label{display:flex;gap:6px 12px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
+.congress-purchase-label strong{font-weight:750}.congress-purchase-label span{overflow-wrap:anywhere}
+.congress-purchase-extent,.congress-purchase-minimum{display:block;height:100%}
+.congress-purchase-extent{background:repeating-linear-gradient(135deg,var(--line) 0 3px,var(--muted) 3px 4px)}
+.congress-purchase-minimum{background:var(--fg)}
+.congress-if-held{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.congress-if-held.up,.congress-if-held.down{font-weight:650}
+</style><script src="history-events.js?v=1" defer></script><script src="app.js?v=20261210-explore" defer></script><script src="news-ticker.js?v=20261209-stock-news" defer></script><script src="congress.js?v=2" defer></script></head>
 <body><main>
 <header><div><h1>Stock Market Practice</h1></div>
 <aside id="news-ticker" class="news-ticker" aria-label="Stock market news" data-state="loading">

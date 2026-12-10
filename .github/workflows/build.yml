@@ -77,6 +77,11 @@ jobs:
           if ! timeout 130s node scripts/history-data.cjs .history-cache; then
             echo "::warning::Long history refresh failed; preserving the most recent available prices."
           fi
+          snapshot=.congress-cache/congress-data.json
+          if [ ! -s "$snapshot" ]; then snapshot=congress-data.json; fi
+          if ! timeout 100s node scripts/history-data.cjs .history-cache "$snapshot"; then
+            echo "::warning::Supplemental House purchase prices could not be refreshed."
+          fi
       - name: Save refreshed long history
         if: steps.long_history.outputs.changed == 'true' && github.run_attempt == 1
         uses: actions/cache/save@v4

@@ -89,3 +89,31 @@ test('member breakdown uses only transactions matching all active filters', () =
     {action:'Sell', count:group.rows.length, percent:100}
   ]);
 });
+
+const {amountRange, purchasesByTicker, ifHeldEstimate} = require('../congress.js');
+test('purchase ranges group by ticker, sum both boundaries, and exclude sales and exchanges', () => {
+  const buys = [
+    {ticker:'AAPL', asset:'Apple', action:'Buy', amount:'$1,001 – $15,000', tradeDate:'2026-12-01'},
+    {ticker:'AAPL', asset:'Apple', action:'Buy', amount:'$15,001 – $50,000', tradeDate:'2026-12-03'},
+    {ticker:'AAPL', asset:'Apple', action:'Partial sale', amount:'$50,001 – $100,000', tradeDate:'2026-12-04'},
+    {ticker:'BANK', asset:'Bank', action:'Buy', amount:'Over $50,000', tradeDate:'2026-12-04'},
+    {ticker:'OTHER', asset:'Other', action:'Exchange', amount:'$1,001 – $15,000', tradeDate:'2026-12-01'}
+  ];
+  assert.equal(amountRange('$15,001 – $15,000'), null);
+  assert.deepEqual(purchasesByTicker(buys).map(({ticker, low, high, complete, buys}) => [ticker, low, high, complete, buys.length]),
+    [['AAPL',16002,65000,true,2],['BANK',0,0,false,1]]);
+});
+
+test('if-held bounds use the trade date close, correctly order losses, and exclude an in-progress session', () => {
+  const close = (date, price) => [Date.parse(date + 'T14:30:00Z'), price];
+  const buy = (date) => ({date, range:{low:1000, high:15000}});
+  const history = [close('2026-12-01',100), close('2026-12-02',200), close('2026-12-03',150), close('2026-12-04',999)];
+  const now = Date.parse('2026-12-04T16:00:00Z');
+  const estimate = (...dates) => ifHeldEstimate({complete:true, buys:dates.map(buy)}, history, now);
+  assert.deepEqual(estimate('2026-12-01'), {low:500, high:7500, latest:'2026-12-03'});
+  assert.deepEqual(estimate('2026-12-02'), {low:-3750, high:-250, latest:'2026-12-03'});
+  assert.deepEqual(estimate('2026-12-01','2026-12-02'), {low:-3250, high:7250, latest:'2026-12-03'});
+  assert.equal(estimate('2026-11-30'), null);
+  assert.equal(estimate('2026-12-04'), null);
+  assert.equal(ifHeldEstimate({complete:true, buys:[buy('2026-12-02')]}, history, Date.parse('2026-12-20T16:00:00Z')), null);
+});
