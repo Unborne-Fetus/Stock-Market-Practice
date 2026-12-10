@@ -1,8 +1,8 @@
 'use strict';
 const $=x=>document.getElementById(x), DAY=86400000, COST=.0015, STORE='smp-v1';
-const A={"AAPL":["Apple","volatile"],"MSFT":["Microsoft","volatile"],"NVDA":["NVIDIA","volatile"],"GOOGL":["Alphabet","stock"],"META":["Meta","stock"],"AMD":["AMD","stock"],"AVGO":["Broadcom","stock"],"ORCL":["Oracle","stock"],"CRM":["Salesforce","stock"],"IBM":["IBM","stock"],"INTC":["Intel","stock"],"KO":["Coca-Cola","steady"],"PEP":["PepsiCo","stock"],"PG":["Procter & Gamble","stock"],"WMT":["Walmart","stock"],"COST":["Costco","stock"],"AMZN":["Amazon","stock"],"MCD":["McDonald's","stock"],"SBUX":["Starbucks","stock"],"NKE":["Nike","stock"],"TSLA":["Tesla","volatile"],"F":["Ford","stock"],"HD":["Home Depot","stock"],"DIS":["Disney","stock"],"NFLX":["Netflix","stock"],"JPM":["JPMorgan Chase","stock"],"BAC":["Bank of America","stock"],"V":["Visa","stock"],"MA":["Mastercard","stock"],"AXP":["American Express","stock"],"BRK.B":["Berkshire Hathaway","stock"],"JNJ":["Johnson & Johnson","stock"],"PFE":["Pfizer","stock"],"MRK":["Merck","stock"],"ABBV":["AbbVie","stock"],"ABT":["Abbott","stock"],"UNH":["UnitedHealth Group","stock"],"XOM":["Exxon Mobil","stock"],"CVX":["Chevron","stock"],"COP":["ConocoPhillips","stock"],"NEE":["NextEra Energy","stock"],"DUK":["Duke Energy","stock"],"CAT":["Caterpillar","stock"],"DE":["Deere","stock"],"UNP":["Union Pacific","stock"],"UPS":["UPS","stock"],"HON":["Honeywell","stock"],"GE":["GE Aerospace","stock"],"SPY":["S&P 500 ETF","steady"],"VTI":["US total market","steady"],"VXUS":["International stocks","steady"],"QQQ":["Nasdaq-100 ETF","fund"],"IWM":["Russell 2000 ETF","fund"],"DIA":["Dow Jones ETF","fund"],"BND":["Aggregate bond ETF","bond"],"SGOV":["Treasury bill ETF","bond"],"TLT":["Long-term Treasury ETF","bond"],"GLD":["Gold ETF","fund"],"BTC":["Bitcoin","crypto"],"ETH":["Ethereum","crypto"]};
-const DESCRIPTIONS={"AAPL":"Consumer electronics and services.","MSFT":"Software and cloud computing.","NVDA":"AI and graphics chips; price can swing widely.","GOOGL":"Search, advertising and cloud services.","META":"Social media and digital advertising.","AMD":"Computer processors and graphics chips.","AVGO":"Semiconductors and infrastructure software.","ORCL":"Enterprise databases and cloud services.","CRM":"Business software and customer management.","IBM":"Enterprise technology and consulting.","INTC":"Computer chips and manufacturing.","KO":"Established beverage business; often considered defensive.","PEP":"Drinks and snack foods.","PG":"Everyday household products.","WMT":"Groceries and general retail.","COST":"Membership-based retail stores.","AMZN":"Online retail and cloud computing.","MCD":"Global restaurant business.","SBUX":"Coffee shops and beverages.","NKE":"Athletic footwear and clothing.","TSLA":"Electric vehicles and energy; shares can be volatile.","F":"Cars, trucks and vehicle manufacturing.","HD":"Home improvement retail.","DIS":"Entertainment, media and theme parks.","NFLX":"Streaming entertainment.","JPM":"Banking and financial services.","BAC":"Consumer and commercial banking.","V":"Electronic payment networks.","MA":"Global payment networks.","AXP":"Payment cards and financial services.","BRK.B":"Diversified businesses and insurance.","JNJ":"Healthcare products and medicines.","PFE":"Pharmaceutical research and medicines.","MRK":"Medicines and vaccines.","ABBV":"Specialty pharmaceutical products.","ABT":"Medical devices and diagnostic products.","UNH":"Health insurance and health services.","XOM":"Oil and gas; sensitive to commodity prices.","CVX":"Energy production and refining.","COP":"Oil and natural gas production.","NEE":"Electric utilities and renewable power.","DUK":"Electric and gas utility services.","CAT":"Construction and mining machinery.","DE":"Agricultural and construction equipment.","UNP":"Rail freight transportation.","UPS":"Parcel delivery and logistics.","HON":"Industrial technology and automation.","GE":"Aircraft engines and aviation services.","SPY":"Fund tracking large US companies.","VTI":"Fund tracking a broad range of US stocks.","VXUS":"Fund holding stocks outside the US.","QQQ":"Fund focused on large Nasdaq-listed companies.","IWM":"Fund tracking smaller US companies.","DIA":"Fund tracking 30 large US companies.","BND":"Diversified bonds; affected by interest rates.","SGOV":"Short-term US government debt fund.","TLT":"Long-term US government bonds; sensitive to rate changes.","GLD":"Fund tracking gold prices.","BTC":"Digital asset with substantial price swings.","ETH":"Blockchain asset with substantial price swings."};
-const CATEGORIES={"AAPL":"Technology","MSFT":"Technology","NVDA":"Technology","GOOGL":"Technology","META":"Technology","AMD":"Technology","AVGO":"Technology","ORCL":"Technology","CRM":"Technology","IBM":"Technology","INTC":"Technology","KO":"Consumer","PEP":"Consumer","PG":"Consumer","WMT":"Consumer","COST":"Consumer","AMZN":"Consumer","MCD":"Consumer","SBUX":"Consumer","NKE":"Consumer","TSLA":"Consumer","F":"Consumer","HD":"Consumer","DIS":"Consumer","NFLX":"Consumer","JPM":"Finance","BAC":"Finance","V":"Finance","MA":"Finance","AXP":"Finance","BRK.B":"Finance","JNJ":"Healthcare","PFE":"Healthcare","MRK":"Healthcare","ABBV":"Healthcare","ABT":"Healthcare","UNH":"Healthcare","XOM":"Energy","CVX":"Energy","COP":"Energy","NEE":"Energy","DUK":"Energy","CAT":"Industry","DE":"Industry","UNP":"Industry","UPS":"Industry","HON":"Industry","GE":"Industry","SPY":"Funds","VTI":"Funds","VXUS":"Funds","QQQ":"Funds","IWM":"Funds","DIA":"Funds","BND":"Funds","SGOV":"Funds","TLT":"Funds","GLD":"Funds","BTC":"Crypto","ETH":"Crypto"};
+const A={"AAPL":["Apple","volatile"],"MSFT":["Microsoft","volatile"],"NVDA":["NVIDIA","volatile"],"GOOGL":["Alphabet","stock"],"META":["Meta","stock"],"AMD":["AMD","stock"],"AVGO":["Broadcom","stock"],"ORCL":["Oracle","stock"],"CRM":["Salesforce","stock"],"IBM":["IBM","stock"],"INTC":["Intel","stock"],"KO":["Coca-Cola","steady"],"PEP":["PepsiCo","stock"],"PG":["Procter & Gamble","stock"],"WMT":["Walmart","stock"],"COST":["Costco","stock"],"AMZN":["Amazon","stock"],"MCD":["McDonald's","stock"],"SBUX":["Starbucks","stock"],"NKE":["Nike","stock"],"TSLA":["Tesla","volatile"],"F":["Ford","stock"],"HD":["Home Depot","stock"],"DIS":["Disney","stock"],"NFLX":["Netflix","stock"],"JPM":["JPMorgan Chase","stock"],"BAC":["Bank of America","stock"],"V":["Visa","stock"],"MA":["Mastercard","stock"],"AXP":["American Express","stock"],"BRK.B":["Berkshire Hathaway","stock"],"JNJ":["Johnson & Johnson","stock"],"PFE":["Pfizer","stock"],"MRK":["Merck","stock"],"ABBV":["AbbVie","stock"],"ABT":["Abbott","stock"],"UNH":["UnitedHealth Group","stock"],"XOM":["Exxon Mobil","stock"],"CVX":["Chevron","stock"],"COP":["ConocoPhillips","stock"],"NEE":["NextEra Energy","stock"],"DUK":["Duke Energy","stock"],"CAT":["Caterpillar","stock"],"DE":["Deere","stock"],"UNP":["Union Pacific","stock"],"UPS":["UPS","stock"],"HON":["Honeywell","stock"],"GE":["GE Aerospace","stock"],"SPY":["S&P 500 ETF","steady"],"VTI":["US total market","steady"],"VXUS":["International stocks","steady"],"QQQ":["Nasdaq-100 ETF","fund"],"IWM":["Russell 2000 ETF","fund"],"DIA":["Dow Jones ETF","fund"],"BND":["Aggregate bond ETF","bond"],"SGOV":["Treasury bill ETF","bond"],"TLT":["Long-term Treasury ETF","bond"],"GLD":["Gold ETF","fund"],"BTC":["Bitcoin","crypto"],"ETH":["Ethereum","crypto"],"ADBE":["Adobe","stock"],"PLTR":["Palantir","stock"],"QCOM":["Qualcomm","stock"],"CSCO":["Cisco","stock"],"TGT":["Target","stock"],"LOW":["Lowe’s","stock"],"UBER":["Uber","stock"],"GM":["General Motors","stock"],"WFC":["Wells Fargo","stock"],"C":["Citigroup","stock"],"GS":["Goldman Sachs","stock"],"SCHW":["Charles Schwab","stock"],"LLY":["Eli Lilly","stock"],"TMO":["Thermo Fisher Scientific","stock"],"ISRG":["Intuitive Surgical","stock"],"SLB":["SLB","stock"],"SO":["Southern Company","stock"],"RTX":["RTX","stock"],"LMT":["Lockheed Martin","stock"],"WM":["Waste Management","stock"],"SOL":["Solana","crypto"],"XRP":["XRP","crypto"],"ADA":["Cardano","crypto"],"DOGE":["Dogecoin","crypto"],"AVAX":["Avalanche","crypto"],"LINK":["Chainlink","crypto"],"LTC":["Litecoin","crypto"],"BCH":["Bitcoin Cash","crypto"],"SHY":["1–3 Year U.S. Treasury ETF","bond"],"IEF":["7–10 Year U.S. Treasury ETF","bond"],"TIP":["U.S. Inflation-Protected Bond ETF","bond"],"LQD":["Investment Grade Corporate Bond ETF","bond"],"HYG":["High Yield Corporate Bond ETF","bond"],"MUB":["National Municipal Bond ETF","bond"],"BNDX":["Total International Bond ETF","bond"],"VTIP":["Short-Term Inflation-Protected Bond ETF","bond"]};
+const DESCRIPTIONS={"AAPL":"Consumer electronics and services.","MSFT":"Software and cloud computing.","NVDA":"AI and graphics chips; price can swing widely.","GOOGL":"Search, advertising and cloud services.","META":"Social media and digital advertising.","AMD":"Computer processors and graphics chips.","AVGO":"Semiconductors and infrastructure software.","ORCL":"Enterprise databases and cloud services.","CRM":"Business software and customer management.","IBM":"Enterprise technology and consulting.","INTC":"Computer chips and manufacturing.","KO":"Established beverage business; often considered defensive.","PEP":"Drinks and snack foods.","PG":"Everyday household products.","WMT":"Groceries and general retail.","COST":"Membership-based retail stores.","AMZN":"Online retail and cloud computing.","MCD":"Global restaurant business.","SBUX":"Coffee shops and beverages.","NKE":"Athletic footwear and clothing.","TSLA":"Electric vehicles and energy; shares can be volatile.","F":"Cars, trucks and vehicle manufacturing.","HD":"Home improvement retail.","DIS":"Entertainment, media and theme parks.","NFLX":"Streaming entertainment.","JPM":"Banking and financial services.","BAC":"Consumer and commercial banking.","V":"Electronic payment networks.","MA":"Global payment networks.","AXP":"Payment cards and financial services.","BRK.B":"Diversified businesses and insurance.","JNJ":"Healthcare products and medicines.","PFE":"Pharmaceutical research and medicines.","MRK":"Medicines and vaccines.","ABBV":"Specialty pharmaceutical products.","ABT":"Medical devices and diagnostic products.","UNH":"Health insurance and health services.","XOM":"Oil and gas; sensitive to commodity prices.","CVX":"Energy production and refining.","COP":"Oil and natural gas production.","NEE":"Electric utilities and renewable power.","DUK":"Electric and gas utility services.","CAT":"Construction and mining machinery.","DE":"Agricultural and construction equipment.","UNP":"Rail freight transportation.","UPS":"Parcel delivery and logistics.","HON":"Industrial technology and automation.","GE":"Aircraft engines and aviation services.","SPY":"Fund tracking large US companies.","VTI":"Fund tracking a broad range of US stocks.","VXUS":"Fund holding stocks outside the US.","QQQ":"Fund focused on large Nasdaq-listed companies.","IWM":"Fund tracking smaller US companies.","DIA":"Fund tracking 30 large US companies.","BND":"Diversified bonds; affected by interest rates.","SGOV":"Short-term US government debt fund.","TLT":"Long-term US government bonds; sensitive to rate changes.","GLD":"Fund tracking gold prices.","BTC":"Digital asset with substantial price swings.","ETH":"Blockchain asset with substantial price swings.","ADBE":"Creative, document and marketing software.","PLTR":"Software for data analysis and operations.","QCOM":"Chips for phones, vehicles and connected devices.","CSCO":"Networking, security and collaboration products.","TGT":"Retail stores and online shopping.","LOW":"Products for home improvement and maintenance.","UBER":"Ride-hailing, delivery and freight services.","GM":"Cars, trucks and electric vehicles.","WFC":"Banking, lending and investment services.","C":"Consumer banking and global financial services.","GS":"Investment banking, trading and asset management.","SCHW":"Brokerage, banking and investment services.","LLY":"Develops and sells medicines.","TMO":"Laboratory equipment, supplies and research services.","ISRG":"Robotic systems for minimally invasive surgery.","SLB":"Technology and services for oil and gas producers.","SO":"Electricity and natural gas utility services.","RTX":"Aircraft components, aerospace and defense systems.","LMT":"Aerospace and defense systems.","WM":"Waste collection, recycling and disposal services.","SOL":"Token used to pay fees and secure the Solana network.","XRP":"Token used to move and exchange assets on the XRP Ledger.","ADA":"Token used to pay fees and secure the Cardano network.","DOGE":"Cryptocurrency for peer-to-peer payments that began as a meme.","AVAX":"Token used to pay fees and secure the Avalanche network.","LINK":"Token for services that bring outside data to blockchain applications.","LTC":"Cryptocurrency designed for peer-to-peer payments.","BCH":"Cryptocurrency derived from Bitcoin that uses larger transaction blocks.","SHY":"Bond fund holding short-term U.S. Treasuries.","IEF":"Bond fund holding intermediate-term U.S. Treasuries.","TIP":"Bond fund holding U.S. Treasuries tied to inflation.","LQD":"Bond fund holding investment-grade U.S. corporate debt.","HYG":"Bond fund holding below-investment-grade U.S. corporate debt.","MUB":"Bond fund holding investment-grade U.S. municipal debt.","BNDX":"Bond fund holding investment-grade debt issued outside the U.S., with currency hedging.","VTIP":"Bond fund holding short-term U.S. Treasuries tied to inflation."};
+const CATEGORIES={"AAPL":"Technology","MSFT":"Technology","NVDA":"Technology","GOOGL":"Technology","META":"Technology","AMD":"Technology","AVGO":"Technology","ORCL":"Technology","CRM":"Technology","IBM":"Technology","INTC":"Technology","KO":"Consumer","PEP":"Consumer","PG":"Consumer","WMT":"Consumer","COST":"Consumer","AMZN":"Consumer","MCD":"Consumer","SBUX":"Consumer","NKE":"Consumer","TSLA":"Consumer","F":"Consumer","HD":"Consumer","DIS":"Consumer","NFLX":"Consumer","JPM":"Finance","BAC":"Finance","V":"Finance","MA":"Finance","AXP":"Finance","BRK.B":"Finance","JNJ":"Healthcare","PFE":"Healthcare","MRK":"Healthcare","ABBV":"Healthcare","ABT":"Healthcare","UNH":"Healthcare","XOM":"Energy","CVX":"Energy","COP":"Energy","NEE":"Energy","DUK":"Energy","CAT":"Industry","DE":"Industry","UNP":"Industry","UPS":"Industry","HON":"Industry","GE":"Industry","SPY":"Funds","VTI":"Funds","VXUS":"Funds","QQQ":"Funds","IWM":"Funds","DIA":"Funds","BND":"Bonds","SGOV":"Bonds","TLT":"Bonds","GLD":"Funds","BTC":"Crypto","ETH":"Crypto","ADBE":"Technology","PLTR":"Technology","QCOM":"Technology","CSCO":"Technology","TGT":"Consumer","LOW":"Consumer","UBER":"Consumer","GM":"Consumer","WFC":"Finance","C":"Finance","GS":"Finance","SCHW":"Finance","LLY":"Healthcare","TMO":"Healthcare","ISRG":"Healthcare","SLB":"Energy","SO":"Energy","RTX":"Industry","LMT":"Industry","WM":"Industry","SOL":"Crypto","XRP":"Crypto","ADA":"Crypto","DOGE":"Crypto","AVAX":"Crypto","LINK":"Crypto","LTC":"Crypto","BCH":"Crypto","SHY":"Bonds","IEF":"Bonds","TIP":"Bonds","LQD":"Bonds","HYG":"Bonds","MUB":"Bonds","BNDX":"Bonds","VTIP":"Bonds"};
 const K=Object.keys(A), cryptoAsset=k=>A[k][1]==='crypto', num=n=>typeof n==='number'&&Number.isFinite(n), money=n=>num(n)?n.toLocaleString('en-US',{style:'currency',currency:'USD'}):'—', pct=n=>num(n)?(n>=0?'+':'')+n.toFixed(2)+'%':'—', time=n=>num(n)?new Date(n).toLocaleString():'—';
 let q={},s=null,busy=false,theme='light',queue=Promise.resolve();
 const cfg=()=>({style:'manual',ratio:80,mono:'SPY',auto:'hold'});
@@ -32,7 +32,11 @@ let feed=null,feedAt=0,feedRequest=null;
 async function marketFeed(){if(feed&&Date.now()-feedAt<60000)return feed;if(feedRequest)return feedRequest;feedRequest=get(MARKET_FEED+'?t='+Math.floor(Date.now()/60000)).then(d=>{if(d?.version!==1||!d.quotes||typeof d.quotes!=='object')throw Error('Market feed unavailable');feed=d;feedAt=Date.now();return d}).finally(()=>{feedRequest=null});return feedRequest}
 function stockQuote(data,k){let x=data?.quotes?.[k];if(!x||!num(x.price)||x.price<=0||!num(x.time)||x.time<=0||x.time>Date.now()+60000)throw Error('Price unavailable');const source=x.source||data.source;return {price:x.price,time:x.time,change:num(x.change)?x.change:null,source,reference:['IEX HIST','Yahoo Finance'].includes(source)&&x.reference===true}}
 async function quote(k){if(cryptoAsset(k)){let u='https://api.exchange.coinbase.com/products/'+k+'-USD/',r=await get(u+'ticker');let p=+r.price,t=Date.parse(r.time);if(!(p>0)||!num(t))throw Error('Invalid quote');let change=null;try{let z=await get(u+'stats');if(+z.open>0)change=(p/+z.open-1)*100}catch{}return {price:p,time:t,change}}return stockQuote(await marketFeed(),k)}
-async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;try{let results=await Promise.allSettled(K.map(async k=>{q[k]=await quote(k);if(s&&!s.ended)s.last[k]=q[k]}));if(s&&!s.ended&&Date.now()>=s.start+30*DAY)finish();if(active()){sample();save()}let count=results.filter(x=>x.status==='fulfilled').length;status(count===K.length?'Prices updated.':count===0?'Prices temporarily unavailable. Retrying automatically.':count+' prices updated. Some prices are unavailable.');}catch(e){status(e.message)}finally{busy=false;$('refresh').disabled=false;render()}}
+async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;try{const update=async k=>{q[k]=await quote(k);if(s&&!s.ended)s.last[k]=q[k]};
+const other=Promise.allSettled(K.filter(k=>!cryptoAsset(k)).map(update));
+const crypto=K.filter(cryptoAsset),cryptoResults=[];
+for(let i=0;i<crypto.length;i+=3)cryptoResults.push(...await Promise.allSettled(crypto.slice(i,i+3).map(update)));
+const results=[...await other,...cryptoResults];if(s&&!s.ended&&Date.now()>=s.start+30*DAY)finish();if(active()){sample();save()}let count=results.filter(x=>x.status==='fulfilled').length;status(count===K.length?'Prices updated.':count===0?'Prices temporarily unavailable. Retrying automatically.':count+' prices updated. Some prices are unavailable.');}catch(e){status(e.message)}finally{busy=false;$('refresh').disabled=false;render()}}
 function rows(id,data){let body=$(id);body.replaceChildren();let empty={holdings:[3,'No investments yet. Buy an asset to get started.'],trades:[4,'No activity yet.'],historyRows:[2,'No price history loaded.']};if(!data.length&&empty[id]){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=empty[id][0];td.className='empty-row';td.textContent=empty[id][1];tr.append(td);body.append(tr);return}for(let cells of data){let tr=document.createElement('tr');for(let [i,val] of cells.entries()){let td=document.createElement('td');td.textContent=String(val??'—');if(id==='quotes'&&i===1){let stamp=document.createElement('small');stamp.className='quote-label';stamp.textContent=quoteLabel(cells[0],q[cells[0]]);if(q[cells[0]])td.title=(q[cells[0]].source||'Coinbase')+' · '+time(q[cells[0]].time);td.append(stamp)}if(id==='quotes'&&i===2&&num(q[cells[0]]?.change))td.className=q[cells[0]].change>=0?'up':'down';if(id==='quotes'&&i===0){let name=document.createElement('span'),b=document.createElement('button'),detail=document.createElement('small');name.className='asset-name';b.type='button';b.textContent=A[val][0]+' ('+val+')';b.addEventListener('click',()=>researchAsset(val));detail.className='asset-description';detail.textContent=DESCRIPTIONS[val];name.append(b);td.replaceChildren(name,detail)}if(id==='trades'&&i===1)td.className=val==='Buy'?'up':'down';tr.append(td)}if(id==='quotes')tr.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')researchAsset(cells[0])});body.append(tr)}}
 const chartTraces=new Map();
 function plotGeometry(svg, prices) {
@@ -68,16 +72,17 @@ function renderResearchQuote(){
 }
 function renderMarket(){let list=matchingAssets($('asset-search').value,$('asset-category').value);rows('quotes',list.map(k=>[k,money(q[k]?.price),pct(q[k]?.change)]));$('asset-count').textContent=list.length+' of '+K.length+' investments';if(!list.length){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.className='empty-row';td.textContent='No matching investments.';tr.append(td);$('quotes').append(tr)}}
 function render(){let v=value(),profit=s?v-s.initial:NaN;$('value').textContent=money(v);$('profit').textContent=s?money(profit)+' ('+pct(profit/s.initial*100)+')':'—';$('profit').className=profit>=0?'up':'down';$('cash').textContent=money(s?.cash);$('elapsed').textContent=s?Math.min(30,Math.max(0,Math.floor(((s.ended||Date.now())-s.start)/DAY)))+' / 30':'—';let h=s?.history||[],b=h.at(-1)?.bench;$('bench').textContent=s&&num(b)?pct((b/s.initial-1)*100):'—';let peak=0,dd=0;for(let x of h){peak=Math.max(peak,x.value);if(peak>0)dd=Math.min(dd,x.value/peak-1)}$('drawdown').textContent=s?pct(dd*100):'—';$('session').textContent=s?(s.ended?'Practice finished':'Ends '+new Date(s.start+30*DAY).toLocaleDateString()):'Not started';$('start').disabled=!!s&&!s.ended;$('start').textContent=s?.ended?'Start new practice':'Start 30-day practice';chart('chart',[h.map(x=>x.value),h.map(x=>x.bench)]);rows('holdings',Object.entries(s?.holdings||{}).filter(x=>x[1]>1e-9).map(([k,n])=>[k,Number(n.toFixed(6)).toString(),money(n*(q[k]||s.last[k])?.price)]));renderMarket();renderResearchQuote();let moves=K.filter(k=>num(q[k]?.change)).sort((a,b)=>q[b].change-q[a].change);$('highlights').textContent=moves.length?'Largest observed rise: '+moves[0]+' '+pct(q[moves[0]].change)+' · largest observed decline: '+moves.at(-1)+' '+pct(q[moves.at(-1)].change):'No market moves available.';rows('trades',(s?.trades||[]).slice(-100).reverse().map(t=>[new Date(t.time).toLocaleDateString(),t.side==='buy'?'Buy':'Sell',t.symbol,money(t.qty*t.fill)]));updateLayout()}
-function link(){let k=$('historySymbol').value;$('research-description').textContent=DESCRIPTIONS[k]||'';$('historyLink').href='https://finance.yahoo.com/quote/'+(cryptoAsset(k)?k+'-USD':k)+'/history/';renderResearchQuote()}
+function link(){let k=$('historySymbol').value;const period=$('period');for(const option of period.querySelectorAll('[data-stock-only]'))option.disabled=option.hidden=cryptoAsset(k);if(cryptoAsset(k)&&+period.value>180)period.value='180';$('research-description').textContent=DESCRIPTIONS[k]||'';$('historyLink').href='https://finance.yahoo.com/quote/'+(cryptoAsset(k)?k+'-USD':k)+'/history/';renderResearchQuote()}
 let refreshChartMarkers=()=>{};
 function renderHistoryMoves(observed, moves, kind){
-  const area=$('history-moves'), list=$('history-move-list'), note=$('history-move-note'), svg=$('historyChart'), toggle=$('history-move-toggle');
+  const area=$('history-moves'), list=$('history-move-list'), note=$('history-move-note'), svg=$('historyChart'), toggle=$('history-move-toggle'), sourceOnly=$('history-move-evidence');
   list.replaceChildren();note.replaceChildren();area.hidden=!observed.length;refreshChartMarkers=()=>{};
-  toggle.hidden=true;toggle.onclick=null;
+  toggle.hidden=true;toggle.onclick=null;sourceOnly.hidden=true;sourceOnly.onclick=null;sourceOnly.setAttribute('aria-pressed','false');
   if(!observed.length)return;
   const required=window.StockHistoryEvents.threshold(kind);
+  const sourced=moves.filter(move=>move.event);
   $('history-move-summary').textContent=moves.length
-    ? moves.length+' move'+(moves.length===1?'':'s')+' of '+required+'% or more'
+    ? sourced.length+' of '+moves.length+' large moves have sources'
     : 'No daily moves of '+required+'% or more in this period.';
   note.hidden=!moves.length;
   if(!moves.length)return;
@@ -85,20 +90,29 @@ function renderHistoryMoves(observed, moves, kind){
   const dateLabel=window.StockHistoryEvents.formatDay;
   const nodes=new Map(),markers=new Map();
   const shortDate=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
-  let activeIndex=-1, expanded=false;
-  const mostRecent=moves.slice(-6);
+  let activeIndex=-1, expanded=false, onlySources=false;
   function showDates(){
+    const available=onlySources?sourced:moves, mostRecent=available.slice(-6);
     // Preserve the selected event in the compact view even if it is older.
-    const active=moves.find(m=>m.index===activeIndex);
+    const active=available.find(m=>m.index===activeIndex);
     const initial=active&&!mostRecent.includes(active)?[active,...mostRecent.slice(1)]:mostRecent;
-    const visible=new Set((expanded?moves:initial).map(m=>m.index));
+    const visible=new Set((expanded?available:initial).map(m=>m.index));
     for(const [index,el] of nodes)el.hidden=!visible.has(index);
-    toggle.hidden=moves.length<=6;
+    toggle.hidden=available.length<=6;
     toggle.setAttribute('aria-expanded',String(expanded));
-    toggle.textContent=expanded?'Show fewer dates':'Show all '+moves.length+' dates';
+    toggle.textContent=expanded?'Show fewer dates':'Show all '+available.length+' dates';
   }
   toggle.onclick=()=>{expanded=!expanded;showDates();};
+  sourceOnly.hidden=!sourced.length||sourced.length===moves.length;
+  sourceOnly.onclick=()=>{
+    onlySources=!onlySources;expanded=false;
+    sourceOnly.setAttribute('aria-pressed',String(onlySources));
+    if(onlySources&&!sourced.some(move=>move.index===activeIndex))show(sourced.at(-1));
+    else showDates();
+  };
   function show(move){
+    if(onlySources&&!move.event){onlySources=false;sourceOnly.setAttribute('aria-pressed','false');}
+
     activeIndex=move.index;
     showDates();
     for(const [index,el] of nodes)el.setAttribute('aria-pressed',String(index===move.index));
@@ -128,6 +142,8 @@ function renderHistoryMoves(observed, moves, kind){
     dayText.textContent=shortDate.format(new Date(move.date+'T12:00:00Z'));
     magnitude.textContent=pct(move.percent);magnitude.className=move.percent>0?'up':'down';
     button.append(dayText,magnitude);
+    if(move.event){const badge=document.createElement('span');badge.className='source-badge';badge.textContent='Source';badge.setAttribute('aria-hidden','true');button.dataset.sourced='true';button.append(badge);}
+
     button.setAttribute('aria-label',dateLabel(move.date)+' '+pct(move.percent)+(move.event?' · '+move.event.title:' · no verified cause'));
     button.addEventListener('click',()=>show(move));
     list.append(button);nodes.set(move.index,button);
@@ -158,28 +174,52 @@ function renderHistoryMoves(observed, moves, kind){
   show(moves.findLast(m=>m.event)||moves.at(-1));
 }
 
+const archiveHeld=new Map();
+async function longHistory(symbol){
+  if(!archiveHeld.has(symbol)){
+    const base=location.protocol==='file:'?'https://unborne-fetus.github.io/Stock-Market-Practice/history/':'./history/';
+    const request=get(base+encodeURIComponent(symbol)+'.json').then(d=>{
+      if(d?.version!==1||d.symbol!==symbol||d.source!=='Yahoo Finance'||!Array.isArray(d.history)||!d.history.length||d.history.length>1400)throw Error('Archive unavailable');
+      return d.history;
+    }).catch(e=>{archiveHeld.delete(symbol);throw e;});
+    archiveHeld.set(symbol,request);
+  }
+  return archiveHeld.get(symbol);
+}
+function historySince(now,range){
+  if(range<365)return now-range*DAY;
+  const start=new Date(now);start.setUTCFullYear(start.getUTCFullYear()-Math.round(range/365));return start.getTime();
+}
 let historyRequest=0;
 async function history(){
   const requestId=++historyRequest,k=$('historySymbol').value,n=+$('period').value;
   $('historyStatus').textContent='Loading price history…';
   chart('historyChart',[]);rows('historyRows',[]);renderHistoryMoves([],[]);$('forecast').textContent='Loading observations…';
   try{
-    let points;
+    const now=Date.now(),since=historySince(now,n);
+    let points,shortFallback=false;
     if(cryptoAsset(k)){
       const z=await get('https://api.exchange.coinbase.com/products/'+k+'-USD/candles?granularity=86400&start='+encodeURIComponent(new Date(Date.now()-n*DAY).toISOString())+'&end='+encodeURIComponent(new Date().toISOString()));
       points=z.map(x=>[x[0]*1000,x[4]]);
     }else{
-      const d=await marketFeed();points=d.history?.[k];
+      if(n>180){
+        const [archive,recent]=await Promise.allSettled([longHistory(k),marketFeed()]);
+        const short=recent.status==='fulfilled'?recent.value.history?.[k]:null;
+        shortFallback=archive.status!=='fulfilled';
+        points=[...(shortFallback?[]:archive.value),...(Array.isArray(short)?short:[])];
+      }else{
+        const d=await marketFeed();points=d.history?.[k];
+      }
       if(!Array.isArray(points)||!points.length)throw Error('No stock history available yet.');
     }
-    points=points.filter(x=>Array.isArray(x)&&num(x[0])&&x[0]>=Date.now()-n*DAY&&x[0]<=Date.now()+60000&&num(x[1])&&x[1]>0).sort((a,b)=>a[0]-b[0]);
+    points=points.filter(x=>Array.isArray(x)&&num(x[0])&&x[0]>=since&&x[0]<=now+60000&&num(x[1])&&x[1]>0).sort((a,b)=>a[0]-b[0]);
     if(!points.length)throw Error('No price history for this period.');
     if(requestId!==historyRequest)return;
     const kind=CATEGORIES[k], audit=window.StockHistoryEvents;
     const observed=audit.observations(points,kind);
     chart('historyChart',[observed.map(x=>x.value)]);
     rows('historyRows',observed.slice().reverse().map(x=>[audit.formatDay(x.date),money(x.value)]));
-    $('historyStatus').textContent=k+' · '+observed.length+' daily observations · '+audit.formatDay(observed[0].date)+' – '+audit.formatDay(observed.at(-1).date);
+    $('historyStatus').textContent=k+' · '+observed.length+' daily observations · '+audit.formatDay(observed[0].date)+' – '+audit.formatDay(observed.at(-1).date)+(shortFallback?' · Showing recent data; longer history is unavailable for now.':'');
     renderHistoryMoves(observed,audit.largeMoves(observed,k,kind),kind);
     const p=observed.slice(-31).map(x=>[x.time,x.value]);
     if(p.length>=10){

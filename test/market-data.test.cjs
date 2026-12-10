@@ -28,8 +28,8 @@ test('collection covers the catalog and retains original timestamps on partial p
     return {ok:true,json:async()=>chart(symbol)};
   };
   const {data,updated,errors}=await collect(previous,request,NOW);
-  assert.equal(SYMBOLS.length,58);assert.equal(updated,57);assert.equal(errors.length,1);
-  assert.equal(Object.keys(data.quotes).length,58);assert.equal(Object.keys(data.history).length,58);
+  assert.equal(SYMBOLS.length,86);assert.equal(updated,85);assert.equal(errors.length,1);
+  assert.equal(Object.keys(data.quotes).length,86);assert.equal(Object.keys(data.history).length,86);
   assert.equal(data.quotes.KO.price,60);assert.equal(data.quotes.KO.time,NOW-DAY);
   assert.equal(data.quotes['BRK.B'].price,110);assert.equal(data.quotes.BTC,undefined);
 });

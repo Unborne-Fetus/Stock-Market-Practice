@@ -11,6 +11,7 @@ on:
       - 'history-events.js'
       - 'congress-data.json'
       - 'scripts/congress-data.py'
+      - 'scripts/history-data.cjs'
       - 'server.cjs'
       - 'test/**'
       - 'package.json'
@@ -39,7 +40,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check app.js && node --check class.js && node --check news-ticker.js && node --check congress.js && node --check history-events.js && node --check server.cjs
+      - run: node --check app.js && node --check class.js && node --check news-ticker.js && node --check congress.js && node --check history-events.js && node --check server.cjs && node --check scripts/history-data.cjs
       - run: node --test
       - name: Restore last successful Congress snapshot
         uses: actions/cache/restore@v4
@@ -63,11 +64,33 @@ jobs:
         with:
           path: .congress-cache
           key: congress-house-v1-${{ github.run_id }}
+      - name: Restore last verified long-history prices
+        uses: actions/cache/restore@v4
+        with:
+          path: .history-cache
+          key: stock-fiveyear-v1-${{ github.run_id }}
+          restore-keys: stock-fiveyear-v1-
+      - name: Refresh five-year stock and fund data
+        id: long_history
+        shell: bash
+        run: |
+          if ! timeout 130s node scripts/history-data.cjs .history-cache; then
+            echo "::warning::Long history refresh failed; preserving the most recent available prices."
+          fi
+      - name: Save refreshed long history
+        if: steps.long_history.outputs.changed == 'true' && github.run_attempt == 1
+        uses: actions/cache/save@v4
+        with:
+          path: .history-cache
+          key: stock-fiveyear-v1-${{ github.run_id }}
       - uses: actions/configure-pages@v5
       - name: Prepare versioned web files
         shell: bash
         run: |
-          mkdir public
+          mkdir -p public/history
+          if compgen -G ".history-cache/*.json" >/dev/null; then
+            cp .history-cache/*.json public/history/
+          fi
           version="${GITHUB_SHA:0:12}"
           cp app.js "public/app-${version}.js"
           cp class.js "public/class-${version}.js"

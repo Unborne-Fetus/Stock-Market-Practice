@@ -20,7 +20,7 @@ test('quote labels distinguish possibly delayed stocks, crypto, old and unavaila
   assert.equal(e.quoteLabel('KO',undefined,now),'No quote');
 });
 
-test('expanded catalog is searchable and covers eight categories',()=>{let e=engine();assert.equal(e.K.length,60);assert.ok(e.matchingAssets('coca-cola').includes('KO'));assert.ok(e.matchingAssets('','Healthcare').includes('JNJ'));assert.equal(e.matchingAssets('','Crypto').length,2);assert.equal(e.matchingAssets('zz-not-an-asset').length,0)});
+test('expanded catalog is searchable and separates bonds and crypto',()=>{let e=engine();assert.equal(e.K.length,96);assert.ok(e.matchingAssets('coca-cola').includes('KO'));assert.ok(e.matchingAssets('','Healthcare').includes('JNJ'));assert.equal(e.matchingAssets('','Crypto').length,10);assert.equal(e.matchingAssets('','Bonds').length,11);assert.ok(e.matchingAssets('inflation','Bonds').includes('TIP'));assert.equal(e.matchingAssets('zz-not-an-asset').length,0)});
 test('empty market feed never produces fabricated quotes',()=>{let e=engine();assert.throws(()=>e.stockQuote({quotes:{}},'KO'),/Price unavailable/);let x=e.stockQuote({quotes:{KO:{price:10,time:Date.now(),change:1}}},'KO');assert.equal(x.price,10)});
 
 test('daily IEX references retain source timestamps and are eligible only while recent',()=>{let e=engine(),now=Date.now(),s=state();let x=e.stockQuote({source:'IEX HIST',quotes:{KO:{price:50,time:now-86400000,reference:true}}},'KO');assert.equal(x.source,'IEX HIST');assert.equal(e.quoteLabel('KO',x,now),'IEX daily reference');e.set(s,{KO:x});assert.equal(e.eligible('KO'),true);e.set(s,{KO:{...x,time:now-6*86400000}});assert.equal(e.eligible('KO'),false);});
