@@ -104,6 +104,18 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
  .history-move-list button strong{font-size:13px}
 }
 .order-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.order-actions button{min-height:44px;padding-inline:6px}
+
+#reset-practice{min-height:44px;color:var(--muted);border-color:var(--line)}
+#reset-practice:hover{color:var(--down);border-color:var(--down)}
+.congress-trade-chart{border:1px solid var(--line)!important;border-radius:8px;padding:10px!important;margin:8px 0;background:var(--bg);max-width:560px}
+.congress-trade-chart h3{font-size:14px;margin:0}.congress-trade-chart p{margin:3px 0 6px;color:var(--muted);font-size:12px}
+.congress-trade-chart ul{display:grid;gap:5px;margin:0;padding:0}
+.congress-chart-row{display:grid;grid-template-columns:4.25rem minmax(0,1fr) minmax(2ch,auto);align-items:center;gap:8px;min-height:23px;font-size:13px}
+.congress-chart-track{display:block;height:10px;background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.congress-chart-fill{height:100%;display:block;background:var(--muted);border-radius:9px}
+.congress-chart-row[data-action=buy] .congress-chart-fill{background:var(--up)}
+.congress-chart-row[data-action=sell] .congress-chart-fill{background:var(--down)}
+.congress-chart-count{text-align:right;font-variant-numeric:tabular-nums}
 </style><script src="history-events.js?v=1" defer></script><script src="app.js?v=20261210-explore" defer></script><script src="news-ticker.js?v=20261209-stock-news" defer></script><script src="congress.js?v=1" defer></script></head>
 <body><main>
 <header><div><h1>Stock Market Practice</h1></div>
@@ -127,7 +139,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <div class="stack">
 <section><div class="section-head"><h2>My investments</h2><span id="session" class="muted"></span></div>
 <svg id="chart" viewBox="0 0 900 160" role="img" aria-label="Observed portfolio value"></svg><details><summary>Compare my results</summary><div class="substats"><span>S&amp;P 500 change <strong id="bench">—</strong></span><span>Largest drop from a peak <strong id="drawdown">—</strong></span></div><small>Shows how your fictional account compares with the broad stock market.</small></details>
-<div class="scroll"><table><thead><tr><th>Investment</th><th>Shares / units</th><th>Worth now</th></tr></thead><tbody id="holdings"></tbody></table></div></section>
+<div class="scroll"><table><thead><tr><th>Investment</th><th>Shares / units</th><th>Worth now</th></tr></thead><tbody id="holdings"></tbody></table></div><div class="section-actions"><button type="button" id="reset-practice" hidden>Reset practice…</button></div></section>
 <section class="activity"><details><summary>Recent activity</summary><div class="scroll trade-scroll"><table><thead><tr><th>When</th><th>Action</th><th>Investment</th><th>Amount</th></tr></thead><tbody id="trades"></tbody></table></div></details></section>
 </div><div class="stack">
 <section id="experiment-panel"><div class="section-head"><h2>Start practicing</h2></div><div class="fields"><label class="wide">Starting money ($)<input id="capital" type="number" min="1" max="100000000" step=".01" value="1000"></label></div><div class="row section-actions"><button class="primary" id="start">Start 30-day experiment</button></div><p class="muted" id="experiment-hint">Start with a fictional balance, then practice placing orders.</p></section>
@@ -152,6 +164,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <button type="button" id="congress-selected-stock" aria-pressed="false" hidden>Filter to selected stock</button>
 <div class="fields congress-filters"><label>Search member or stock<input id="congress-search" type="search" maxlength="80" placeholder="Name, ticker or company"></label><label>Transaction<select id="congress-action"><option value="">All</option><option>Buy</option><option>Sell</option><option>Partial sale</option><option>Exchange</option></select></label></div>
 <p id="congress-status" class="muted" role="status">Loading recent filings…</p>
+<div id="congress-overview" hidden></div>
 <ul class="congress-member-list" id="congress-results" aria-label="Reported trades by member"></ul>
 <div id="congress-pages" class="row congress-page-controls" hidden><button type="button" id="congress-prev">Previous</button><span id="congress-page-info" class="muted"></span><button type="button" id="congress-next">Next</button></div>
 <p class="row congress-sources"><a href="https://disclosures-clerk.house.gov/FinancialDisclosure/ViewSearch" target="_blank" rel="noopener noreferrer">All House filings</a> <span aria-hidden="true">·</span> <a href="https://efdsearch.senate.gov/search/home/" target="_blank" rel="noopener noreferrer">Search Senate filings</a></p>

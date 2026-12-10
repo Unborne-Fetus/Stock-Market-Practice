@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const {readTrades, filtered, groupByMember} = require('../congress.js');
+const {readTrades, filtered, groupByMember, tradeBreakdown} = require('../congress.js');
 const snapshot = require('../congress-data.json');
 
 test('the dated sample contains only linkable official filings and keeps non-identical dates', () => {
@@ -61,4 +61,31 @@ test('group by name and district, and compute counts and filing dates from match
   assert.equal(scoped.length, 1);
   assert.deepEqual(scoped[0].tickers, ['GLW']);
   assert.ok(scoped[0].rows.every(t => t.ticker === 'GLW' && ['Sell', 'Partial sale'].includes(t.action)));
+});
+
+test('chart shows counts and relative bar widths, with partial sales included in Sell', () => {
+  const trades = ['Buy', 'Buy', 'Buy', 'Buy', 'Partial sale'].map(action => ({action}));
+  assert.deepEqual(tradeBreakdown(trades), [
+    {action:'Buy', count:4, percent:80},
+    {action:'Sell', count:1, percent:20}
+  ]);
+  assert.deepEqual(tradeBreakdown([{action:'Sell'}, {action:'Exchange'}]), [
+    {action:'Buy', count:0, percent:0},
+    {action:'Sell', count:1, percent:50},
+    {action:'Exchange', count:1, percent:50}
+  ]);
+  assert.deepEqual(tradeBreakdown([]), [
+    {action:'Buy', count:0, percent:0},
+    {action:'Sell', count:0, percent:0}
+  ]);
+});
+
+test('member breakdown uses only transactions matching all active filters', () => {
+  const trades = readTrades(snapshot);
+  const [group] = groupByMember(filtered(trades, 'salazar', 'Sell', 'GLW'));
+  assert.ok(group);
+  assert.deepEqual(tradeBreakdown(group.rows), [
+    {action:'Buy', count:0, percent:0},
+    {action:'Sell', count:group.rows.length, percent:100}
+  ]);
 });

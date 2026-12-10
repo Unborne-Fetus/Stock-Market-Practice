@@ -3,7 +3,7 @@
 Public, MIT-licensed classroom paper-trading simulator. All money is fictional. No brokerage accounts, real orders, borrowing, or investment recommendations.
 
 ## Student use
-The student workspace has three compact tabs: My money, Explore and Class. Start an experiment with a fictional USD balance, then practice fractional buys and sells manually. Automatic trading is temporarily disabled; existing saved experiments retain their holdings and cash. Prices refresh automatically. A completed session can be replaced by starting a new practice.
+The student workspace has three compact tabs: My money, Explore and Class. Start an experiment with a fictional USD balance, then practice fractional buys and sells manually. Automatic trading is temporarily disabled; existing saved experiments retain their holdings and cash. Prices refresh automatically. Use **Reset practice…** in My money to clear the fictional portfolio and history after confirmation without leaving your class.
 
 - 30 calendar days; five-minute quote polling while the app is open. No background trades when closed and no invented historical trades.
 - Stocks, stock ETFs, bond ETFs and BTC/ETH; watchlist, market highlights, historical chart, experimental statistical projections and provider news.

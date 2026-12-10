@@ -193,13 +193,24 @@ async function history(){
   }
 }
 
-function init(){initLayout();for(let id of ['asset-search','asset-category'])$(id).addEventListener('input',renderMarket);for(let id of ['symbol','historySymbol'])for(let k of K){let o=document.createElement('option');o.value=k;o.textContent=k+' — '+A[k][0];$(id).append(o)}$('theme').onclick=()=>{theme=theme==='dark'?'light':'dark';document.documentElement.classList.toggle('dark',theme==='dark');$('theme').textContent=theme==='dark'?'Light mode':'Dark mode';save();renderResearchQuote()};$('refresh').onclick=refresh;$('start').onclick=()=>{let n=+$('capital').value;if((s&&!s.ended)||!num(n)||n<1||n>1e8)return status('Enter a starting amount of at least $1.');if(s?.ended&&!confirm('Start a new practice? This replaces the finished session.'))return;s={initial:n,cash:n,start:Date.now(),config:cfg(),holdings:{},last:{},trades:[],history:[{time:Date.now(),value:n,bench:null}]};save();render();refresh()};const place=side=>{try{order($('symbol').value,side,+$('dollars').value,'Manual');sample(true);save();render();status('Practice '+side+' completed.')}catch(e){status(e.message)}};$('trade').onclick=()=>place('buy');$('sell-trade').onclick=()=>place('sell');$('historySymbol').onchange=()=>{link();$('forecast').textContent='Load history to calculate a model.';history()};$('period').onchange=history;$('history').onclick=history;link();render();setInterval(refresh,300000)}
+function resetPractice(){
+  if(!s||!window.confirm('Reset this practice? This clears your balance, holdings, and trade history. You’ll stay in your class.'))return false;
+  s=null;
+  save();
+  render();
+  status('Practice reset. Choose a starting balance to begin again.');
+  $('capital').focus();
+  return true;
+}
+function init(){initLayout();for(let id of ['asset-search','asset-category'])$(id).addEventListener('input',renderMarket);for(let id of ['symbol','historySymbol'])for(let k of K){let o=document.createElement('option');o.value=k;o.textContent=k+' — '+A[k][0];$(id).append(o)}$('theme').onclick=()=>{theme=theme==='dark'?'light':'dark';document.documentElement.classList.toggle('dark',theme==='dark');$('theme').textContent=theme==='dark'?'Light mode':'Dark mode';save();renderResearchQuote()};$('refresh').onclick=refresh;$('reset-practice').onclick=resetPractice;$('start').onclick=()=>{let n=+$('capital').value;if((s&&!s.ended)||!num(n)||n<1||n>1e8)return status('Enter a starting amount of at least $1.');if(s?.ended&&!confirm('Start a new practice? This replaces the finished session.'))return;s={initial:n,cash:n,start:Date.now(),config:cfg(),holdings:{},last:{},trades:[],history:[{time:Date.now(),value:n,bench:null}]};save();render();refresh()};const place=side=>{try{order($('symbol').value,side,+$('dollars').value,'Manual');sample(true);save();render();status('Practice '+side+' completed.')}catch(e){status(e.message)}};$('trade').onclick=()=>place('buy');$('sell-trade').onclick=()=>place('sell');$('historySymbol').onchange=()=>{link();$('forecast').textContent='Load history to calculate a model.';history()};$('period').onchange=history;$('history').onclick=history;link();render();setInterval(refresh,300000)}
 async function boot(){init();try{let raw=window.desktop?.load?await window.desktop.load():localStorage.getItem(STORE);if(raw)load(JSON.parse(raw))}catch(e){status('Save could not be loaded: '+e.message)}await refresh();history()}
 
 function syncTabs(focus=false){let name=location.hash.startsWith('#page-')?location.hash.slice(6):'trade';if(name==='congress'){name='market';$('congress-details').open=true}if(!['trade','market','class'].includes(name)){name='trade';location.hash='page-trade'}for(let tab of document.querySelectorAll('[data-tab]')){let chosen=tab.dataset.tab===name;tab.setAttribute('aria-selected',String(chosen));tab.tabIndex=chosen?0:-1;if(chosen&&focus)tab.focus()}renderResearchQuote()}
 function selectTab(name,focus=false){if(!['trade','market','class'].includes(name))return;location.hash='page-'+name;syncTabs(focus)}
 function researchAsset(k){if(!K.includes(k))return;$('historySymbol').value=k;$('historySymbol').dispatchEvent(new Event('change'));selectTab('market');if(window.matchMedia('(max-width: 760px)').matches)$('stock-research').scrollIntoView?.({block:'start'});}
-function initLayout(){window.addEventListener('hashchange',()=>syncTabs());syncTabs();$('browse-stocks').addEventListener('click',()=>{const input=$('asset-search');$('stock-picker').scrollIntoView?.({block:'start'});input.focus({preventScroll:true});});
+function initLayout(){window.addEventListener('hashchange',()=>syncTabs());
+window.addEventListener('storage',e=>{if(e.key!==STORE||!s||!e.newValue)return;try{const next=validate(JSON.parse(e.newValue)),prior=e.oldValue&&JSON.parse(e.oldValue);if(next.state===null&&prior?.state){s=null;render()}}catch{}});
+syncTabs();$('browse-stocks').addEventListener('click',()=>{const input=$('asset-search');$('stock-picker').scrollIntoView?.({block:'start'});input.focus({preventScroll:true});});
 if(typeof ResizeObserver!=='undefined'){
   const chartObserver=new ResizeObserver(entries=>{
     for(const {target} of entries)if(target.clientWidth>0&&chartTraces.has(target.id)){
@@ -215,6 +226,7 @@ function orderOptions(k,amount){
 }
 function updateLayout(){
   const k=$('symbol').value,x=q[k],fresh=eligible(k);
+  $('reset-practice').hidden=!s;
   $('capital').disabled=!!s&&!s.ended;$('experiment-panel').hidden=!!s&&!s.ended;$('experiment-hint').textContent='Choose your starting money.';
   const options=orderOptions(k,+$('dollars').value);
   $('trade').disabled=!options.buy;$('sell-trade').disabled=!options.sell;

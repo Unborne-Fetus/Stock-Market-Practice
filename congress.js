@@ -48,13 +48,25 @@
       a.member.localeCompare(b.member) || a.district.localeCompare(b.district));
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = {readTrades, filtered, groupByMember};
+  function tradeBreakdown(trades) {
+    const totals = {Buy: 0, Sell: 0, Exchange: 0};
+    for (const {action} of trades) {
+      if (action === 'Buy') totals.Buy++;
+      else if (action === 'Sell' || action === 'Partial sale') totals.Sell++;
+      else if (action === 'Exchange') totals.Exchange++;
+    }
+    const total = totals.Buy + totals.Sell + totals.Exchange;
+    return Object.entries(totals).filter(([action, count]) => action !== 'Exchange' || count)
+      .map(([action, count]) => ({action, count, percent: total ? 100 * count / total : 0}));
+  }
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = {readTrades, filtered, groupByMember, tradeBreakdown};
   if (typeof document === 'undefined') return;
 
   function mount() {
     const list = byId('congress-results'), status = byId('congress-status'), search = byId('congress-search');
     const details = byId('congress-details'), chartSymbol = byId('historySymbol');
-    const selected = byId('congress-selected-stock');
+    const selected = byId('congress-selected-stock'), overview = byId('congress-overview');
     if (!list || !status || !search || !details) return;
     const action = byId('congress-action'), prev = byId('congress-prev'), next = byId('congress-next');
     list.classList.remove('congress-list');
@@ -81,6 +93,27 @@
       parent.append(node);
       return node;
     };
+    function tradeChart(parent, trades, title) {
+      const chart = add(parent, 'section');
+      chart.className = 'congress-trade-chart';
+      add(chart, 'h3', title);
+      add(chart, 'p', count(trades.length, 'reported trade') + ' · Sell includes partial sales');
+      const bars = add(chart, 'ul');
+      for (const {action, count, percent} of tradeBreakdown(trades)) {
+        const bar = add(bars, 'li');
+        bar.className = 'congress-chart-row';
+        bar.dataset.action = action.toLowerCase();
+        const label = add(bar, 'span', action);
+        label.className = 'congress-chart-label';
+        const track = add(bar, 'span');
+        track.className = 'congress-chart-track';
+        track.setAttribute('aria-hidden', 'true');
+        const fill = add(track, 'span');
+        fill.className = 'congress-chart-fill';
+        fill.style.width = percent + '%';
+        add(bar, 'strong', String(count)).className = 'congress-chart-count';
+      }
+    }
     const row = (doc, t) => {
       const li = add(doc, 'li');
       let cell = add(li, 'div');
@@ -107,6 +140,7 @@
       const preview = add(summary, 'small', group.tickers.slice(0, 8).join(' · ') +
         (group.tickers.length > 8 ? ' · +' + (group.tickers.length - 8) + ' more' : ''));
       preview.className = 'congress-member-tickers';
+      tradeChart(card, group.rows, 'Reported trades for ' + group.member);
       const rows = add(card, 'ul'); rows.className = 'congress-list';
       rows.setAttribute('aria-label', 'Matching transactions for ' + group.member);
       group.rows.forEach(t => row(rows, t));
@@ -130,6 +164,11 @@
       const contents = document.createDocumentFragment();
       groups.slice(page * pageSize, page * pageSize + pageSize).forEach(group => memberCard(contents, group));
       list.replaceChildren(contents);
+      if (overview) {
+        overview.replaceChildren();
+        overview.hidden = !matches.length;
+        if (matches.length) tradeChart(overview, matches, 'All matching trades');
+      }
       const checked = Date.parse(snapshot.checkedAt), old = Date.now() - checked > 3 * 86400000;
       status.textContent = (groups.length ? count(groups.length, 'member') + ' · ' +
         count(matches.length, 'reported trade') : 'No matches') +

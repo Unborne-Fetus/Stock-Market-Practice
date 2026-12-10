@@ -78,3 +78,18 @@ test('adjacent buy and sell controls are independently enabled and replace the s
   assert.equal(e.orderOptions('BTC',25).buy,false);
   assert.equal(e.orderOptions('BTC',25).sell,true);
 });
+
+test('reset practice confirms first and preserves separate class storage',()=>{
+  const writes=[];
+  const store=new Map([['smp-class-code-v2','class-membership'],['smp-class-results-v2','class-cache']]);
+  let accept=false,focused=false;
+  const ctx=vm.createContext({Date,Intl,console,window:{confirm:()=>accept},document:{getElementById:()=>({focus(){focused=true}})},
+    localStorage:{setItem(k,v){writes.push(k);store.set(k,v)}}});
+  vm.runInContext(source+'\nrender=()=>{}; globalThis.resetCase={init:(state)=>{s=state;theme="dark"},resetPractice,state:()=>s};',ctx);
+  ctx.resetCase.init(state());
+  assert.equal(ctx.resetCase.resetPractice(),false);assert.ok(ctx.resetCase.state());assert.deepEqual(writes,[]);
+  accept=true;assert.equal(ctx.resetCase.resetPractice(),true);assert.equal(ctx.resetCase.state(),null);
+  assert.deepEqual(writes,['smp-v1']);assert.equal(focused,true);
+  assert.deepEqual(JSON.parse(store.get('smp-v1')),{version:1,theme:'dark',state:null});
+  assert.equal(store.get('smp-class-code-v2'),'class-membership');assert.equal(store.get('smp-class-results-v2'),'class-cache');
+});
