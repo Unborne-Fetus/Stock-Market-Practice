@@ -54,6 +54,15 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 .chart-trace{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .chart-gain{stroke:var(--up)}.chart-loss{stroke:var(--down)}.chart-flat,.chart-benchmark{stroke:var(--muted)}.chart-benchmark{stroke-dasharray:4 4}
 .chart-legend{display:flex;flex-wrap:wrap;gap:2px 12px;margin:0 0 5px}.chart-legend .up,.chart-legend .down{font-weight:650}
+.holding-change-line{display:inline-block;width:24px;height:14px;margin:0 0 0 4px;border:0;vertical-align:middle}
+.holdings-table th{white-space:normal}
+#holdings tr:has(.holding-trigger):hover,#holdings tr:focus-within{background:var(--panel)}
+#holdings button.holding-trigger{border:0;background:transparent;padding:0 4px 0 0;min-height:20px;text-align:left;text-decoration:underline;text-underline-offset:3px}
+#holding-performance{position:fixed;z-index:12;pointer-events:none;width:min(265px,calc(100vw - 16px));padding:10px 12px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 5px 20px #0003;font-variant-numeric:tabular-nums}
+#holding-performance>strong,#holding-performance>small{display:block}#holding-performance>strong:nth-child(2){font-size:16px}
+#holding-performance dl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:6px 0;font-size:12px}
+#holding-performance dd{margin:0;text-align:right}#holding-performance dt{color:var(--muted)}
+@media(max-width:760px){#holdings button.holding-trigger{min-height:44px}#holdings td:first-child{padding-block:0}}
 .history-marker .marker-hit{fill:transparent;stroke:none;pointer-events:all}.history-marker.selected .marker-hit{stroke:none}
 @media(max-width:760px){
   main{padding:0 max(12px,env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
@@ -94,14 +103,14 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 .history-moves h3{margin:0;font-size:14px}.history-moves .section-head{align-items:baseline;gap:4px 10px}
 .history-move-note{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px;overflow-wrap:anywhere}
 .history-move-note>strong{display:block;margin-bottom:2px}
-.history-move-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));gap:6px;overflow:visible;margin:8px 0 0;padding:0}
-.history-move-list button{display:flex;align-items:baseline;justify-content:space-between;gap:4px;white-space:normal;text-align:left;min-height:44px;padding:7px 8px;border-radius:7px}
+.history-move-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;overflow:visible;margin:8px 0 0;padding:0}
+.history-move-list button{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px;white-space:normal;text-align:left;min-height:44px;padding:7px 8px;border-radius:7px}
 .history-move-list button span,.history-move-list button strong{white-space:nowrap;font-size:12px}
 .history-move-list button[aria-pressed=true]{background:var(--panel);border-color:var(--fg);color:var(--fg);box-shadow:0 0 0 1px var(--fg) inset}
 #history-move-toggle{min-height:44px;border:0;padding:5px 2px;text-decoration:underline;text-underline-offset:3px}
 .congress-member-tickers{display:block;color:var(--muted);font:400 12px/1.4 system-ui,sans-serif;margin:3px 0 0}
 @media(max-width:520px){
- .history-move-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .history-move-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr))}
  .history-move-list button{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding-inline:7px}
  .history-move-list button strong{font-size:13px}
 }
@@ -149,7 +158,7 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <div class="stack">
 <section><div class="section-head"><h2>My investments</h2><span id="session" class="muted"></span></div>
 <svg id="chart" viewBox="0 0 900 160" role="img" aria-label="Observed portfolio value. Rising sections are green; falling sections are red; flat sections are gray. Dashed gray is the S&amp;P 500."></svg><small class="chart-legend"><span class="up">↑ Gain</span><span class="down">↓ Loss</span><span>→ No change</span><span>┄ S&amp;P 500</span></small><details><summary>Compare my results</summary><div class="substats"><span>S&amp;P 500 change <strong id="bench">—</strong></span><span>Largest drop from a peak <strong id="drawdown">—</strong></span></div><small>Shows how your fictional account compares with the broad stock market.</small></details>
-<div class="scroll"><table><thead><tr><th>Investment</th><th>Shares / units</th><th>Worth now</th></tr></thead><tbody id="holdings"></tbody></table></div><div class="section-actions"><button type="button" id="reset-practice" hidden>Reset practice…</button></div></section>
+<p id="holding-performance-hint" class="muted" hidden>Hover or tap for gain or loss. “Paid” includes fees for the units you still own.</p><div class="scroll"><table class="holdings-table"><thead><tr><th>Investment</th><th>Shares / units</th><th>Paid</th><th>Worth now</th></tr></thead><tbody id="holdings"></tbody></table></div><div id="holding-performance" role="tooltip" hidden></div><div class="section-actions"><button type="button" id="reset-practice" hidden>Reset practice…</button></div></section>
 <section class="activity"><details><summary>Recent activity</summary><div class="scroll trade-scroll"><table><thead><tr><th>When</th><th>Action</th><th>Investment</th><th>Amount</th></tr></thead><tbody id="trades"></tbody></table></div></details></section>
 </div><div class="stack">
 <section id="experiment-panel"><div class="section-head"><h2>Start practicing</h2></div><div class="fields"><label class="wide">Starting money ($)<input id="capital" type="number" min="1" max="100000000" step=".01" value="1000"></label></div><div class="row section-actions"><button class="primary" id="start">Start 30-day experiment</button></div><p class="muted" id="experiment-hint">Start with a fictional balance, then practice placing orders.</p></section>

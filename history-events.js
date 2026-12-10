@@ -97,7 +97,24 @@
     });
   }
 
-  const api={records,sessionDay,formatDay,threshold,observations,largeMoves};
+  // Keep a compact, spaced selection rather than highlighting clusters of
+  // adjacent sessions. Within the spacing constraint prefer sourced moves,
+  // then the biggest absolute changes. Always keep the selected date.
+  function featuredMoves(moves, selectedIndex, firstDate, lastDate) {
+    const day = 86400000;
+    const gap = Math.max(3, Math.floor((Date.parse(lastDate)-Date.parse(firstDate))/day/12))*day;
+    const rank = [...moves].sort((a,b)=>Number(Boolean(b.event))-Number(Boolean(a.event))
+      || Math.abs(b.percent)-Math.abs(a.percent) || b.date.localeCompare(a.date));
+    const selected = moves.find(m=>m.index===selectedIndex);
+    const featured = selected ? [selected] : [];
+    for(const move of rank){
+      if(featured.length>=4)break;
+      if(featured.every(other=>Math.abs(Date.parse(move.date)-Date.parse(other.date))>=gap))featured.push(move);
+    }
+    return featured.sort((a,b)=>a.date.localeCompare(b.date));
+  }
+
+  const api={records,sessionDay,formatDay,threshold,observations,largeMoves,featuredMoves};
   if (typeof module !== 'undefined' && module.exports) module.exports=api;
   if (root) root.StockHistoryEvents=api;
 })(typeof window === 'undefined' ? null : window);

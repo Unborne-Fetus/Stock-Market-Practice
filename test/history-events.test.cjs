@@ -26,3 +26,52 @@ test('recorded contexts have HTTPS sources and cannot double-label a stock sessi
     for(const sym of symbols){const key=sym+':'+date;assert.ok(!seen.has(key),key);seen.add(key);}
   }
 });
+
+test('featured dates retain the selection, favor sources, spread out and keep years',()=>{
+  const moves=[
+    {index:1,date:'2023-01-05',percent:7},
+    {index:2,date:'2023-01-06',percent:30},
+    {index:3,date:'2023-05-05',percent:-11},
+    {index:4,date:'2023-09-10',percent:14},
+    {index:5,date:'2023-10-05',percent:6,event:{source:'https://example.com'}},
+    {index:6,date:'2023-12-07',percent:-5,event:{source:'https://example.com'}}
+  ];
+  const featured=h.featuredMoves(moves,1,'2023-01-01','2023-12-31');
+  assert.deepEqual(featured.map(m=>m.index),[1,3,5,6]);
+  assert.equal(moves.length,6);
+  assert.equal(h.formatDay(featured[0].date),'Jan 5, 2023');
+});
+
+test('history view keeps cards and markers in sync when expanding and filtering',()=>{
+  const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+  const make=()=>({
+    attrs:{},children:[],dataset:{},hidden:false,classList:{toggle(){}},
+    setAttribute(key,value){this.attrs[key]=value},getAttribute(key){return this.attrs[key]},
+    toggleAttribute(key,on){if(key==='hidden')this.hidden=on},
+    append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n)}},
+    replaceChildren(){this.children=[]},cloneNode(){return make()},addEventListener(type,cb){this[type]=cb},
+    remove(){this.parent.children=this.parent.children.filter(n=>n!==this)}
+  });
+  const ids=new Map();
+  const doc={getElementById(id){if(!ids.has(id))ids.set(id,make());return ids.get(id)},
+    createElement:make,createElementNS:make,createTextNode:make};
+  const vmContext=vm.createContext({document:doc,window:{StockHistoryEvents:h,matchMedia:()=>({matches:true})}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8').replace(/\nboot\(\);\s*$/,'')
+    +'\nplotGeometry=()=>({x:()=>10,y:()=>10}); globalThis.renderMoves=renderHistoryMoves;',vmContext);
+  const observed=Array.from({length:8},(_,i)=>({date:'2025-0'+(i+1)+'-01',value:10+i}));
+  const moves=observed.slice(1).map(({date},i)=>({date,index:i+1,percent:6+i,
+    event:i%2?null:{title:'Source',source:'https://example.com'}}));
+  vmContext.renderMoves(observed,moves,'Technology');
+  const list=ids.get('history-move-list'),chart=ids.get('historyChart'),all=ids.get('history-move-toggle');
+  const visible=el=>el.children.filter(card=>!card.hidden);
+  assert.equal(visible(list).length,4);
+  assert.equal(visible(chart).length,4);
+  assert.match(visible(list)[0].children[0].textContent,/, 2025$/);
+  all.onclick();
+  assert.equal(visible(list).length,7);
+  assert.equal(visible(chart).length,7);
+  ids.get('history-move-evidence').onclick();
+  assert.equal(visible(list).length,4);
+  assert.equal(visible(chart).length,4);
+  assert.ok(visible(list).every(card=>card.dataset.sourced==='true'));
+});

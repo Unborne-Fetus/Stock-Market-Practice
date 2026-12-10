@@ -37,7 +37,7 @@ const other=Promise.allSettled(K.filter(k=>!cryptoAsset(k)).map(update));
 const crypto=K.filter(cryptoAsset),cryptoResults=[];
 for(let i=0;i<crypto.length;i+=3)cryptoResults.push(...await Promise.allSettled(crypto.slice(i,i+3).map(update)));
 const results=[...await other,...cryptoResults];if(s&&!s.ended&&Date.now()>=s.start+30*DAY)finish();if(active()){sample();save()}let count=results.filter(x=>x.status==='fulfilled').length;status(count===K.length?'Prices updated.':count===0?'Prices temporarily unavailable. Retrying automatically.':count+' prices updated. Some prices are unavailable.');}catch(e){status(e.message)}finally{busy=false;$('refresh').disabled=false;render()}}
-function rows(id,data){let body=$(id);body.replaceChildren();let empty={holdings:[3,'No investments yet. Buy an asset to get started.'],trades:[4,'No activity yet.'],historyRows:[2,'No price history loaded.']};if(!data.length&&empty[id]){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=empty[id][0];td.className='empty-row';td.textContent=empty[id][1];tr.append(td);body.append(tr);return}for(let cells of data){let tr=document.createElement('tr');for(let [i,val] of cells.entries()){let td=document.createElement('td');td.textContent=String(val??'—');if(id==='quotes'&&i===1){let stamp=document.createElement('small');stamp.className='quote-label';stamp.textContent=quoteLabel(cells[0],q[cells[0]]);if(q[cells[0]])td.title=(q[cells[0]].source||'Coinbase')+' · '+time(q[cells[0]].time);td.append(stamp)}if(id==='quotes'&&i===2&&num(q[cells[0]]?.change))td.className=q[cells[0]].change>=0?'up':'down';if(id==='quotes'&&i===0){let name=document.createElement('span'),b=document.createElement('button'),detail=document.createElement('small');name.className='asset-name';b.type='button';b.textContent=A[val][0]+' ('+val+')';b.addEventListener('click',()=>researchAsset(val));detail.className='asset-description';detail.textContent=DESCRIPTIONS[val];name.append(b);td.replaceChildren(name,detail)}if(id==='trades'&&i===1)td.className=val==='Buy'?'up':'down';tr.append(td)}if(id==='quotes')tr.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')researchAsset(cells[0])});body.append(tr)}}
+function rows(id,data){let body=$(id);body.replaceChildren();let empty={holdings:[4,'No investments yet. Buy an asset to get started.'],trades:[4,'No activity yet.'],historyRows:[2,'No price history loaded.']};if(!data.length&&empty[id]){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=empty[id][0];td.className='empty-row';td.textContent=empty[id][1];tr.append(td);body.append(tr);return}for(let cells of data){let tr=document.createElement('tr');for(let [i,val] of cells.entries()){let td=document.createElement('td');td.textContent=String(val??'—');if(id==='quotes'&&i===1){let stamp=document.createElement('small');stamp.className='quote-label';stamp.textContent=quoteLabel(cells[0],q[cells[0]]);if(q[cells[0]])td.title=(q[cells[0]].source||'Coinbase')+' · '+time(q[cells[0]].time);td.append(stamp)}if(id==='quotes'&&i===2&&num(q[cells[0]]?.change))td.className=q[cells[0]].change>=0?'up':'down';if(id==='quotes'&&i===0){let name=document.createElement('span'),b=document.createElement('button'),detail=document.createElement('small');name.className='asset-name';b.type='button';b.textContent=A[val][0]+' ('+val+')';b.addEventListener('click',()=>researchAsset(val));detail.className='asset-description';detail.textContent=DESCRIPTIONS[val];name.append(b);td.replaceChildren(name,detail)}if(id==='trades'&&i===1)td.className=val==='Buy'?'up':'down';tr.append(td)}if(id==='quotes')tr.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')researchAsset(cells[0])});body.append(tr)}}
 const chartTraces=new Map();
 function plotGeometry(svg, prices) {
   const compact=window.matchMedia('(max-width: 760px)').matches;
@@ -50,6 +50,132 @@ function plotGeometry(svg, prices) {
   return {x:(i,length)=>pad+i*(w-2*pad)/Math.max(1,length-1),y:n=>h-pad-(n-lo)/(hi-lo)*(h-2*pad)};
 }
 // Group equally colored runs into paths so long charts stay cheap to draw.
+// Average cost of the units still held. Sell proceeds are not part of
+// this unrealized return; selling units removes their proportional cost.
+function holdingPerformance(state,key,quote) {
+  const quantity=state?.holdings?.[key];
+  if(!num(quantity)||quantity<=0)return null;
+  const price=quote?.price;
+  const worth=num(price)&&price>0?quantity*price:null;
+  let units=0,cost=0,complete=true;
+  for(const t of state.trades||[]){
+    if(t.symbol!==key)continue;
+    if(!num(t.qty)||t.qty<=0||!num(t.fill)||t.fill<=0||!num(t.fee)||t.fee<0){complete=false;break}
+    if(t.side==='buy'){units+=t.qty;cost+=t.qty*t.fill+t.fee}
+    else if(t.side==='sell'&&units>0&&t.qty<=units+1e-9){
+      const remaining=Math.max(0,units-t.qty);
+      cost*=remaining/units;units=remaining;
+    }else{complete=false;break}
+  }
+  const basis=complete&&Math.abs(units-quantity)<=Math.max(1e-12,quantity*1e-9)&&num(cost)&&cost>0?cost:null;
+  const gain=basis!==null&&worth!==null?worth-basis:null;
+  return {quantity,worth,basis,average:basis===null?null:basis/quantity,gain,percent:gain===null?null:gain/basis*100};
+}
+
+let holdingAnchor=null,holdingPinned=false;
+function hideHoldingPerformance(){
+  const tip=$('holding-performance');
+  if(holdingAnchor){
+    holdingAnchor.setAttribute('aria-expanded','false');
+    holdingAnchor.removeAttribute('aria-describedby');
+  }
+  holdingAnchor=null;holdingPinned=false;
+  tip.hidden=true;
+}
+function showHoldingPerformance(button,key,detail,quote,pinned=false){
+  const tip=$('holding-performance');
+  if(holdingAnchor!==button)hideHoldingPerformance();
+  holdingAnchor=button;holdingPinned=pinned;
+  const title=document.createElement('strong');
+  title.textContent=A[key][0]===key?key:A[key][0]+' ('+key+')';
+  const summary=document.createElement('strong');
+  if(detail.gain===null){
+    summary.textContent=detail.worth===null?'Price unavailable':'Purchase history unavailable';
+    summary.className='muted';
+  }else{
+    const displayGain=Math.round(detail.gain*100)/100||0;
+    summary.className=displayGain>0?'up':displayGain<0?'down':'';
+    summary.textContent=(displayGain>0?'+':'')+money(displayGain)+' ('+pct(detail.percent)+')';
+  }
+  const description=document.createElement('small');
+  description.textContent='Change in value for the units you still own';
+  const numbers=document.createElement('dl');
+  for(const [label,val] of [['Worth',detail.worth],['Total cost',detail.basis],['Average cost / unit',detail.average]]){
+    const labelNode=document.createElement('dt'),valueNode=document.createElement('dd');
+    labelNode.textContent=label;valueNode.textContent=money(val);numbers.append(labelNode,valueNode);
+  }
+  const footer=document.createElement('small');
+  footer.textContent=num(quote?.time)?'Price as of '+time(quote.time):'No price timestamp';
+  tip.replaceChildren(title,summary,description,numbers,footer);
+  tip.hidden=false;
+  button.setAttribute('aria-expanded','true');
+  button.setAttribute('aria-describedby',tip.id);
+  const rect=button.closest('tr').getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+  const bottom=window.innerHeight-8;
+  const top=rect.bottom+h+8<=bottom?rect.bottom+5:rect.top-h-5;
+  tip.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-w-8))+'px';
+  tip.style.top=Math.max(8,Math.min(top,bottom-h))+'px';
+}
+
+function holdingChangeLine(detail){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const line=document.createElementNS(svg.namespaceURI,'path');
+  const direction=Math.sign(Math.round(detail.gain*100));
+  const end=direction>0?3:direction<0?13:8;
+  svg.setAttribute('viewBox','0 0 26 16');svg.setAttribute('class','holding-change-line');
+  svg.setAttribute('role','img');svg.setAttribute('aria-label',direction>0?'Worth increased':direction<0?'Worth decreased':'Worth unchanged');
+  line.setAttribute('class','chart-trace '+(direction>0?'chart-gain':direction<0?'chart-loss':'chart-flat'));
+  line.setAttribute('d','M 2 8 L 24 '+end);
+  svg.append(line);return svg;
+}
+
+function renderHoldings(){
+  hideHoldingPerformance();
+  const held=Object.entries(s?.holdings||{}).filter(([,quantity])=>quantity>1e-9);
+  $('holding-performance-hint').hidden=!held.length;
+  if(!held.length){rows('holdings',[]);return}
+  const body=$('holdings');body.replaceChildren();
+  for(const [key,quantity] of held){
+    const quote=s.ended?s.last[key]:(q[key]||s.last[key]);
+    const detail=holdingPerformance(s,key,quote);
+    const row=document.createElement('tr'),name=document.createElement('td'),button=document.createElement('button');
+    button.type='button';button.className='holding-trigger';button.textContent=key;
+    button.setAttribute('aria-label',key+' position performance');
+    button.setAttribute('aria-controls','holding-performance');
+    button.setAttribute('aria-expanded','false');
+    name.append(button);row.append(name);
+    for(const value of [Number(quantity.toFixed(6)).toString(),money(detail.basis),money(detail.worth)]){
+      const cell=document.createElement('td');cell.textContent=value;row.append(cell);
+    }
+    if(detail.gain!==null)row.lastElementChild.append(holdingChangeLine(detail));
+    row.addEventListener('pointerenter',e=>{
+      if(e.pointerType==='mouse'&&!holdingPinned)showHoldingPerformance(button,key,detail,quote);
+    });
+    row.addEventListener('pointerleave',()=>{
+      if(holdingAnchor===button&&!holdingPinned&&!button.matches(':focus-visible'))hideHoldingPerformance();
+    });
+    button.addEventListener('focus',()=>{
+      if(button.matches(':focus-visible'))showHoldingPerformance(button,key,detail,quote);
+    });
+    button.addEventListener('blur',()=>{
+      if(holdingAnchor===button)hideHoldingPerformance();
+    });
+    button.addEventListener('click',()=>{
+      if(holdingAnchor===button&&holdingPinned)hideHoldingPerformance();
+      else showHoldingPerformance(button,key,detail,quote,true);
+    });
+    body.append(row);
+  }
+}
+
+function initHoldingPerformance(){
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&holdingAnchor)hideHoldingPerformance()});
+  document.addEventListener('pointerdown',e=>{if(holdingAnchor&&!e.target.closest('.holding-trigger'))hideHoldingPerformance()});
+  window.addEventListener('scroll',()=>{if(holdingAnchor)hideHoldingPerformance()},true);
+  window.addEventListener('resize',()=>{if(holdingAnchor)hideHoldingPerformance()});
+  window.addEventListener('hashchange',()=>{if(holdingAnchor)hideHoldingPerformance()});
+}
+
 function chartPaths(values,plot,benchmark=false) {
   const paths={};
   let last=null,lastTone=null;
@@ -93,7 +219,7 @@ function renderResearchQuote(){
   $('research-asof').textContent=x?(x.source||(cryptoAsset(k)?'Coinbase':'Market feed'))+' · '+time(x.time)+' · '+quoteLabel(k,x):'Price unavailable. Retrying automatically.';
 }
 function renderMarket(){let list=matchingAssets($('asset-search').value,$('asset-category').value);rows('quotes',list.map(k=>[k,money(q[k]?.price),pct(q[k]?.change)]));$('asset-count').textContent=list.length+' of '+K.length+' investments';if(!list.length){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.className='empty-row';td.textContent='No matching investments.';tr.append(td);$('quotes').append(tr)}}
-function render(){let v=value(),profit=s?v-s.initial:NaN;$('value').textContent=money(v);$('profit').textContent=s?money(profit)+' ('+pct(profit/s.initial*100)+')':'—';$('profit').className=profit>=0?'up':'down';$('cash').textContent=money(s?.cash);$('elapsed').textContent=s?Math.min(30,Math.max(0,Math.floor(((s.ended||Date.now())-s.start)/DAY)))+' / 30':'—';let h=s?.history||[],b=h.at(-1)?.bench;$('bench').textContent=s&&num(b)?pct((b/s.initial-1)*100):'—';let peak=0,dd=0;for(let x of h){peak=Math.max(peak,x.value);if(peak>0)dd=Math.min(dd,x.value/peak-1)}$('drawdown').textContent=s?pct(dd*100):'—';$('session').textContent=s?(s.ended?'Practice finished':'Ends '+new Date(s.start+30*DAY).toLocaleDateString()):'Not started';$('start').disabled=!!s&&!s.ended;$('start').textContent=s?.ended?'Start new practice':'Start 30-day practice';chart('chart',[h.map(x=>x.value),h.map(x=>x.bench)]);rows('holdings',Object.entries(s?.holdings||{}).filter(x=>x[1]>1e-9).map(([k,n])=>[k,Number(n.toFixed(6)).toString(),money(n*(q[k]||s.last[k])?.price)]));renderMarket();renderResearchQuote();let moves=K.filter(k=>num(q[k]?.change)).sort((a,b)=>q[b].change-q[a].change);$('highlights').textContent=moves.length?'Largest observed rise: '+moves[0]+' '+pct(q[moves[0]].change)+' · largest observed decline: '+moves.at(-1)+' '+pct(q[moves.at(-1)].change):'No market moves available.';rows('trades',(s?.trades||[]).slice(-100).reverse().map(t=>[new Date(t.time).toLocaleDateString(),t.side==='buy'?'Buy':'Sell',t.symbol,money(t.qty*t.fill)]));updateLayout()}
+function render(){let v=value(),profit=s?v-s.initial:NaN;$('value').textContent=money(v);$('profit').textContent=s?money(profit)+' ('+pct(profit/s.initial*100)+')':'—';$('profit').className=profit>=0?'up':'down';$('cash').textContent=money(s?.cash);$('elapsed').textContent=s?Math.min(30,Math.max(0,Math.floor(((s.ended||Date.now())-s.start)/DAY)))+' / 30':'—';let h=s?.history||[],b=h.at(-1)?.bench;$('bench').textContent=s&&num(b)?pct((b/s.initial-1)*100):'—';let peak=0,dd=0;for(let x of h){peak=Math.max(peak,x.value);if(peak>0)dd=Math.min(dd,x.value/peak-1)}$('drawdown').textContent=s?pct(dd*100):'—';$('session').textContent=s?(s.ended?'Practice finished':'Ends '+new Date(s.start+30*DAY).toLocaleDateString()):'Not started';$('start').disabled=!!s&&!s.ended;$('start').textContent=s?.ended?'Start new practice':'Start 30-day practice';chart('chart',[h.map(x=>x.value),h.map(x=>x.bench)]);renderHoldings();renderMarket();renderResearchQuote();let moves=K.filter(k=>num(q[k]?.change)).sort((a,b)=>q[b].change-q[a].change);$('highlights').textContent=moves.length?'Largest observed rise: '+moves[0]+' '+pct(q[moves[0]].change)+' · largest observed decline: '+moves.at(-1)+' '+pct(q[moves.at(-1)].change):'No market moves available.';rows('trades',(s?.trades||[]).slice(-100).reverse().map(t=>[new Date(t.time).toLocaleDateString(),t.side==='buy'?'Buy':'Sell',t.symbol,money(t.qty*t.fill)]));updateLayout()}
 function link(){let k=$('historySymbol').value;const period=$('period');for(const option of period.querySelectorAll('[data-stock-only]'))option.disabled=option.hidden=cryptoAsset(k);if(cryptoAsset(k)&&+period.value>180)period.value='180';$('research-description').textContent=DESCRIPTIONS[k]||'';$('historyLink').href='https://finance.yahoo.com/quote/'+(cryptoAsset(k)?k+'-USD':k)+'/history/';renderResearchQuote()}
 let refreshChartMarkers=()=>{};
 function renderHistoryMoves(observed, moves, kind){
@@ -111,16 +237,14 @@ function renderHistoryMoves(observed, moves, kind){
   const prices=observed.map(o=>o.value);
   const dateLabel=window.StockHistoryEvents.formatDay;
   const nodes=new Map(),markers=new Map();
-  const shortDate=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
   let activeIndex=-1, expanded=false, onlySources=false;
   function showDates(){
-    const available=onlySources?sourced:moves, mostRecent=available.slice(-6);
-    // Preserve the selected event in the compact view even if it is older.
-    const active=available.find(m=>m.index===activeIndex);
-    const initial=active&&!mostRecent.includes(active)?[active,...mostRecent.slice(1)]:mostRecent;
-    const visible=new Set((expanded?available:initial).map(m=>m.index));
+    const available=onlySources?sourced:moves;
+    const featured=window.StockHistoryEvents.featuredMoves(available,activeIndex,observed[0].date,observed.at(-1).date);
+    const visible=new Set((expanded?available:featured).map(m=>m.index));
     for(const [index,el] of nodes)el.hidden=!visible.has(index);
-    toggle.hidden=available.length<=6;
+    for(const [index,el] of markers)el.toggleAttribute('hidden',!visible.has(index));
+    toggle.hidden=available.length<=featured.length;
     toggle.setAttribute('aria-expanded',String(expanded));
     toggle.textContent=expanded?'Show fewer dates':'Show all '+available.length+' dates';
   }
@@ -161,7 +285,7 @@ function renderHistoryMoves(observed, moves, kind){
   for(const move of moves){
     const button=document.createElement('button');button.type='button';
     const dayText=document.createElement('span'), magnitude=document.createElement('strong');
-    dayText.textContent=shortDate.format(new Date(move.date+'T12:00:00Z'));
+    dayText.textContent=dateLabel(move.date);
     magnitude.textContent=pct(move.percent);magnitude.className=move.percent>0?'up':'down';
     button.append(dayText,magnitude);
     if(move.event){const badge=document.createElement('span');badge.className='source-badge';badge.textContent='Source';badge.setAttribute('aria-hidden','true');button.dataset.sourced='true';button.append(badge);}
@@ -179,6 +303,7 @@ function renderHistoryMoves(observed, moves, kind){
       const button=nodes.get(move.index);
         const marker=document.createElementNS(svgNS,'g');marker.setAttribute('class','history-marker');
     marker.setAttribute('aria-hidden','true');
+    marker.toggleAttribute('hidden',button.hidden);
     const title=document.createElementNS(svgNS,'title');
     title.textContent=button.getAttribute('aria-label');
     const dot=document.createElementNS(svgNS,'circle');
@@ -264,7 +389,7 @@ function resetPractice(){
   $('capital').focus();
   return true;
 }
-function init(){initLayout();for(let id of ['asset-search','asset-category'])$(id).addEventListener('input',renderMarket);for(let id of ['symbol','historySymbol'])for(let k of K){let o=document.createElement('option');o.value=k;o.textContent=k+' — '+A[k][0];$(id).append(o)}$('theme').onclick=()=>{theme=theme==='dark'?'light':'dark';document.documentElement.classList.toggle('dark',theme==='dark');$('theme').textContent=theme==='dark'?'Light mode':'Dark mode';save();renderResearchQuote()};$('refresh').onclick=refresh;$('reset-practice').onclick=resetPractice;$('start').onclick=()=>{let n=+$('capital').value;if((s&&!s.ended)||!num(n)||n<1||n>1e8)return status('Enter a starting amount of at least $1.');if(s?.ended&&!confirm('Start a new practice? This replaces the finished session.'))return;s={initial:n,cash:n,start:Date.now(),config:cfg(),holdings:{},last:{},trades:[],history:[{time:Date.now(),value:n,bench:null}]};save();render();refresh()};const place=side=>{try{order($('symbol').value,side,+$('dollars').value,'Manual');sample(true);save();render();status('Practice '+side+' completed.')}catch(e){status(e.message)}};$('trade').onclick=()=>place('buy');$('sell-trade').onclick=()=>place('sell');$('historySymbol').onchange=()=>{link();$('forecast').textContent='Load history to calculate a model.';history()};$('period').onchange=history;$('history').onclick=history;link();render();setInterval(refresh,300000)}
+function init(){initLayout();initHoldingPerformance();for(let id of ['asset-search','asset-category'])$(id).addEventListener('input',renderMarket);for(let id of ['symbol','historySymbol'])for(let k of K){let o=document.createElement('option');o.value=k;o.textContent=k+' — '+A[k][0];$(id).append(o)}$('theme').onclick=()=>{theme=theme==='dark'?'light':'dark';document.documentElement.classList.toggle('dark',theme==='dark');$('theme').textContent=theme==='dark'?'Light mode':'Dark mode';save();renderResearchQuote()};$('refresh').onclick=refresh;$('reset-practice').onclick=resetPractice;$('start').onclick=()=>{let n=+$('capital').value;if((s&&!s.ended)||!num(n)||n<1||n>1e8)return status('Enter a starting amount of at least $1.');if(s?.ended&&!confirm('Start a new practice? This replaces the finished session.'))return;s={initial:n,cash:n,start:Date.now(),config:cfg(),holdings:{},last:{},trades:[],history:[{time:Date.now(),value:n,bench:null}]};save();render();refresh()};const place=side=>{try{order($('symbol').value,side,+$('dollars').value,'Manual');sample(true);save();render();status('Practice '+side+' completed.')}catch(e){status(e.message)}};$('trade').onclick=()=>place('buy');$('sell-trade').onclick=()=>place('sell');$('historySymbol').onchange=()=>{link();$('forecast').textContent='Load history to calculate a model.';history()};$('period').onchange=history;$('history').onclick=history;link();render();setInterval(refresh,300000)}
 async function boot(){init();try{let raw=window.desktop?.load?await window.desktop.load():localStorage.getItem(STORE);if(raw)load(JSON.parse(raw))}catch(e){status('Save could not be loaded: '+e.message)}await refresh();history()}
 
 function syncTabs(focus=false){let name=location.hash.startsWith('#page-')?location.hash.slice(6):'trade';if(name==='congress'){name='market';$('congress-details').open=true}if(!['trade','market','class'].includes(name)){name='trade';location.hash='page-trade'}for(let tab of document.querySelectorAll('[data-tab]')){let chosen=tab.dataset.tab===name;tab.setAttribute('aria-selected',String(chosen));tab.tabIndex=chosen?0:-1;if(chosen&&focus)tab.focus()}renderResearchQuote()}

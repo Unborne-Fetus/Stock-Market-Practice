@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8').replace(/\nboot\(\);\s*$/,'');
-function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={K,matchingAssets,stockQuote,eligible,quoteLabel,cfg,validate,order,orderOptions,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
+function engine(){const ctx=vm.createContext({Date,Intl,console,document:{getElementById:()=>({})}});vm.runInContext(source+'\n globalThis.engine={K,matchingAssets,stockQuote,eligible,quoteLabel,cfg,validate,order,orderOptions,holdingPerformance,value,active,load,set:(state,quotes)=>{s=state;q=quotes},get:()=>s};',ctx);return ctx.engine}
 const config={style:'manual',ratio:80,mono:'BTC',auto:'hold'};
 function state(){return {initial:1000,cash:1000,start:Date.now(),config,holdings:{},last:{},trades:[],history:[]}}
 test('manual mode is the only default and auto execution is absent',()=>{const e=engine();assert.equal(e.cfg().style,'manual');assert.doesNotMatch(source,/\bfunction rebalance\s*\(|\brebalance\s*\(\s*\)/);});
@@ -92,4 +92,75 @@ test('reset practice confirms first and preserves separate class storage',()=>{
   assert.deepEqual(writes,['smp-v1']);assert.equal(focused,true);
   assert.deepEqual(JSON.parse(store.get('smp-v1')),{version:1,theme:'dark',state:null});
   assert.equal(store.get('smp-class-code-v2'),'class-membership');assert.equal(store.get('smp-class-results-v2'),'class-cache');
+});
+
+
+test('position gain uses average cost and purchase fees after a partial sale',()=>{
+  const {holdingPerformance}=engine();
+  const session={holdings:{AMD:2.25},trades:[
+    {symbol:'AMD',side:'buy',qty:2,fill:100,fee:2},
+    {symbol:'AMD',side:'buy',qty:1,fill:160,fee:1},
+    {symbol:'AMD',side:'sell',qty:.75,fill:190,fee:3},
+    {symbol:'NVDA',side:'buy',qty:1,fill:500,fee:5}
+  ]};
+  const result=holdingPerformance(session,'AMD',{price:150});
+  assert.equal(result.quantity,2.25);
+  assert.equal(result.worth,337.5);
+  assert.equal(result.basis,272.25);
+  assert.equal(result.average,121);
+  assert.equal(result.gain,65.25);
+  assert.ok(Math.abs(result.percent-23.96694214876)<1e-10);
+  assert.equal(holdingPerformance(session,'AMD',{price:100}).gain,-47.25);
+});
+
+test('position details do not invent prices or costs for incomplete older saves',()=>{
+  const {holdingPerformance}=engine();
+  const session={holdings:{KO:2},trades:[]};
+  assert.equal(holdingPerformance(session,'KO',{price:75}).worth,150);
+  assert.equal(holdingPerformance(session,'KO',{price:75}).gain,null);
+  assert.equal(holdingPerformance(session,'KO',undefined).worth,null);
+  assert.equal(holdingPerformance(session,'AAPL',{price:75}),null);
+  session.trades=[{symbol:'KO',side:'buy',qty:2,fill:50,fee:1}];
+  assert.equal(holdingPerformance(session,'KO',undefined).basis,101);
+  assert.equal(holdingPerformance(session,'KO',undefined).gain,null);
+});
+
+test('investment rows expose paid and current worth, direction, and hover or tap details',()=>{
+  const byId=new Map();
+  function element(tag){
+    return {tag,hidden:false,children:[],attrs:{},style:{},events:{},offsetWidth:260,offsetHeight:120,
+      append(...nodes){for(const node of nodes){node.parent=this;this.children.push(node)}},
+      replaceChildren(...nodes){this.children=[];this.append(...nodes)},
+      get lastElementChild(){return this.children.at(-1)},
+      setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},
+      addEventListener(k,v){this.events[k]=v},matches(){return false},
+      closest(selector){return this.tag===selector?this:this.parent?.closest(selector)},
+      getBoundingClientRect(){return {left:15,top:480,bottom:505}}
+    };
+  }
+  const getElementById=id=>{if(!byId.has(id))byId.set(id,Object.assign(element('div'),{id}));return byId.get(id)};
+  const document={getElementById,createElement:element,createElementNS:(ns,tag)=>Object.assign(element(tag),{namespaceURI:ns})};
+  const ctx=vm.createContext({console,document,window:{innerWidth:320,innerHeight:570}});
+  vm.runInContext(source+"\nglobalThis.run=(session,quotes)=>{s=session;q=quotes;renderHoldings()};",ctx);
+  const last={AMD:{price:125,time:1000},NVDA:{price:80,time:1000}};
+  ctx.run({ended:1000,holdings:{AMD:2,NVDA:1},last,trades:[
+    {symbol:'AMD',side:'buy',qty:2,fill:100,fee:2},{symbol:'NVDA',side:'buy',qty:1,fill:100,fee:1}
+  ]},{AMD:{price:1000,time:2000}});
+  const [amd,nvda]=getElementById('holdings').children,tip=getElementById('holding-performance');
+  assert.equal(amd.children[2].textContent,'$202.00');
+  assert.equal(amd.children[3].textContent,'$250.00');
+  assert.equal(amd.lastElementChild.children[0].children[0].attrs.class,'chart-trace chart-gain');
+  assert.equal(nvda.lastElementChild.children[0].children[0].attrs.class,'chart-trace chart-loss');
+  amd.events.pointerenter({pointerType:'mouse'});
+  assert.equal(tip.hidden,false);
+  assert.match(tip.children[1].textContent,/\+\$48\.00 \(\+23\.76%\)/);
+  assert.equal(tip.style.top,'355px');
+  amd.events.pointerleave();
+  assert.equal(tip.hidden,true);
+  const button=nvda.children[0].children[0];
+  button.events.click();
+  assert.equal(button.attrs['aria-expanded'],'true');
+  assert.match(tip.children[1].textContent,/-\$21\.00 \(-20\.79%\)/);
+  button.events.click();
+  assert.equal(tip.hidden,true);
 });
