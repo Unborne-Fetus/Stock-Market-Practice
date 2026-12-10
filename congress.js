@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const size = 12;
+  const pageSize = 8;
   const sourcePattern = /^https:\/\/disclosures-clerk\.house\.gov\/public_disc\/ptr-pdfs\/\d{4}\/\d{7,10}\.pdf$/;
   const actionList = ['Buy', 'Sell', 'Partial sale', 'Exchange'];
   const validDay = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && Number.isFinite(Date.parse(x));
@@ -29,7 +29,26 @@
     });
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = {readTrades, filtered};
+  function groupByMember(trades) {
+    const members = new Map();
+    for (const trade of trades) {
+      const key = trade.member + '\u001f' + trade.district;
+      if (!members.has(key)) members.set(key, {
+        key, member: trade.member, district: trade.district, latestFiled: trade.filedDate, rows: []
+      });
+      const group = members.get(key);
+      group.rows.push(trade);
+      if (trade.filedDate > group.latestFiled) group.latestFiled = trade.filedDate;
+    }
+    return [...members.values()].map(group => ({
+      ...group,
+      rows: group.rows.sort((a, b) => b.filedDate.localeCompare(a.filedDate) || b.tradeDate.localeCompare(a.tradeDate)),
+      tickers: [...new Set(group.rows.map(t => t.ticker))].sort()
+    })).sort((a, b) => b.latestFiled.localeCompare(a.latestFiled) ||
+      a.member.localeCompare(b.member) || a.district.localeCompare(b.district));
+  }
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = {readTrades, filtered, groupByMember};
   if (typeof document === 'undefined') return;
 
   function mount() {
@@ -38,7 +57,12 @@
     const selected = byId('congress-selected-stock');
     if (!list || !status || !search || !details) return;
     const action = byId('congress-action'), prev = byId('congress-prev'), next = byId('congress-next');
+    list.classList.remove('congress-list');
+    list.classList.add('congress-member-list');
+    list.setAttribute('aria-label', 'Reported stock trades by member');
     let all = [], snapshot = null, page = 0, loading = false, limitToStock = false;
+    const expanded = new Set();
+    const count = (value, singular, plural = singular + 's') => value + ' ' + (value === 1 ? singular : plural);
     function chartTicker() {
       const ticker = chartSymbol?.value ?? '';
       return /^[A-Z][A-Z0-9.$-]{0,12}$/.test(ticker) ? ticker : '';
@@ -60,26 +84,55 @@
     const row = (doc, t) => {
       const li = add(doc, 'li');
       let cell = add(li, 'div');
-      add(cell, 'strong', t.member); add(cell, 'small', 'District ' + t.district + (t.holder ? ' · ' + t.holder : ''));
-      cell = add(li, 'div');
       add(cell, 'strong', t.ticker + ' · ' + t.action); add(cell, 'small', t.asset);
       cell = add(li, 'div');
       add(cell, 'strong', t.amount);
+      if (t.holder) add(cell, 'small', 'Reported owner: ' + t.holder);
+      cell = add(li, 'div');
       add(cell, 'small', 'Traded ' + day(t.tradeDate)); add(cell, 'small', 'Filed ' + day(t.filedDate));
       const link = add(li, 'a', 'Official filing ↗');
       link.href = t.source; link.target = '_blank'; link.rel = 'noopener noreferrer';
     };
+    function memberCard(doc, group) {
+      const item = add(doc, 'li'); item.className = 'congress-member';
+      const card = add(item, 'details'); card.open = expanded.has(group.key);
+      card.dataset.memberKey = group.key;
+      const summary = add(card, 'summary'); summary.className = 'congress-member-summary';
+      const name = add(summary, 'strong', group.member);
+      name.className = 'congress-member-name';
+      const stats = add(summary, 'span', 'District ' + group.district + ' · ' +
+        count(group.tickers.length, 'stock') + ' · ' + count(group.rows.length, 'reported trade') +
+        ' · Last filing ' + day(group.latestFiled));
+      stats.className = 'congress-member-stats';
+      const preview = add(summary, 'small', group.tickers.slice(0, 8).join(' · ') +
+        (group.tickers.length > 8 ? ' · +' + (group.tickers.length - 8) + ' more' : ''));
+      preview.className = 'congress-member-tickers';
+      const rows = add(card, 'ul'); rows.className = 'congress-list';
+      rows.setAttribute('aria-label', 'Matching transactions for ' + group.member);
+      group.rows.forEach(t => row(rows, t));
+      card.addEventListener('toggle', () => {
+        if (!card.isConnected) return;
+        if (card.open) expanded.add(group.key);
+        else expanded.delete(group.key);
+      });
+    }
     function draw() {
       if (!snapshot) return;
+      for (const card of list.querySelectorAll('details[data-member-key]')) {
+        if (card.open) expanded.add(card.dataset.memberKey);
+        else expanded.delete(card.dataset.memberKey);
+      }
       const ticker = limitToStock ? chartTicker() : '';
       const matches = filtered(all, search.value, action.value, ticker);
-      const pages = Math.max(1, Math.ceil(matches.length / size));
+      const groups = groupByMember(matches);
+      const pages = Math.max(1, Math.ceil(groups.length / pageSize));
       page = Math.max(0, Math.min(page, pages - 1));
       const contents = document.createDocumentFragment();
-      matches.slice(page * size, page * size + size).forEach(t => row(contents, t));
+      groups.slice(page * pageSize, page * pageSize + pageSize).forEach(group => memberCard(contents, group));
       list.replaceChildren(contents);
       const checked = Date.parse(snapshot.checkedAt), old = Date.now() - checked > 3 * 86400000;
-      status.textContent = (matches.length ? matches.length + ' reported trade' + (matches.length === 1 ? '' : 's') : 'No matches') +
+      status.textContent = (groups.length ? count(groups.length, 'member') + ' · ' +
+        count(matches.length, 'reported trade') : 'No matches') +
         (ticker ? ' for ' + ticker : '') + ' · ' + (old ? 'Saved snapshot from ' : 'Last checked ') + day(checked);
       byId('congress-pages').hidden = pages <= 1;
       byId('congress-page-info').textContent = (page + 1) + ' / ' + pages;

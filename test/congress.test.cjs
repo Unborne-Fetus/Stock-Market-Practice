@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
-const {readTrades, filtered} = require('../congress.js');
+const {readTrades, filtered, groupByMember} = require('../congress.js');
 const snapshot = require('../congress-data.json');
 
 test('the dated sample contains only linkable official filings and keeps non-identical dates', () => {
@@ -32,4 +32,33 @@ test('selected-chart ticker matches exactly and composes with query and action',
   assert.deepEqual(filtered(trades, '', 'Sell', 'CAT'), [trades[1]]);
   assert.deepEqual(filtered(trades, 'morgan', '', ''), [trades[0], trades[2]]);
   assert.deepEqual(filtered(trades, '', '', 'MISSING'), []);
+});
+
+test('Salazar and McGuire each have one card, with the actual reported transactions intact', () => {
+  const trades = readTrades(snapshot);
+  const groups = groupByMember(trades);
+  assert.equal(groups.flatMap(g => g.rows).length, trades.length);
+  for (const [last, district, expected] of [
+    ['Salazar', 'FL27', ['BEP', 'GLW', 'META', 'NVDA']],
+    ['McGuire', 'VA05', ['AMZN', 'MSFT', 'AVGO', 'MU', 'NVDA']]
+  ]) {
+    const matching = groups.filter(g => g.member.includes(last) && g.district === district);
+    assert.equal(matching.length, 1);
+    const [group] = matching;
+    assert.ok(expected.every(ticker => group.tickers.includes(ticker)));
+    assert.equal(group.latestFiled, group.rows[0].filedDate);
+    assert.deepEqual(group.rows, trades.filter(t => t.member === group.member && t.district === district));
+    if (last === 'McGuire') assert.ok(group.rows.some(t => t.holder === 'Spouse'));
+  }
+});
+
+test('group by name and district, and compute counts and filing dates from matching rows only', () => {
+  const trades = readTrades(snapshot);
+  const [match] = trades.filter(t => t.action === 'Partial sale');
+  const groups = groupByMember([match, {...match, district:'AK00'}]);
+  assert.equal(groups.length, 2);
+  const scoped = groupByMember(filtered(trades, 'salazar', 'Sell', 'GLW'));
+  assert.equal(scoped.length, 1);
+  assert.deepEqual(scoped[0].tickers, ['GLW']);
+  assert.ok(scoped[0].rows.every(t => t.ticker === 'GLW' && ['Sell', 'Partial sale'].includes(t.action)));
 });

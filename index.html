@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stock Market Practice</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stock Market Practice</title>
 <style>
 :root{color-scheme:light;--bg:#fff;--fg:#151515;--line:#d4d4d4;--panel:#f6f6f6;--muted:#606060;--up:#087a37;--down:#b42323}
 html.dark{color-scheme:dark;--bg:#141414;--fg:#f2f2f2;--line:#414141;--panel:#202020;--muted:#b8b8b8;--up:#7bdc9b;--down:#ff8585}
@@ -39,6 +39,70 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 @media(max-width:650px){.congress-list li{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px}.congress-list li>a{justify-self:start}.congress-filters{grid-template-columns:minmax(0,1fr) minmax(108px,.55fr)}}
 .congress-details{margin-top:8px;border:1px solid var(--line);padding:9px}.congress-details>summary{font-size:14px;line-height:1.45}.congress-details[open]>summary{margin-bottom:8px}.congress-details section{border:0;padding:0}.congress-details button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
 .history-moves{margin:6px 0 8px}.history-moves .notice{margin:6px 0}.history-move-list{display:flex;gap:6px;overflow:auto;margin:6px -1px;padding:2px 2px 6px}.history-move-list button{white-space:nowrap;font-size:12px;min-height:32px}.history-move-list button[aria-pressed=true]{background:var(--fg);color:var(--bg)}.history-marker{cursor:pointer}.history-marker circle{stroke:var(--bg);stroke-width:2}.history-marker.selected circle{stroke:var(--fg);stroke-width:3}.history-move-note{overflow-wrap:anywhere}.history-move-note a{display:inline-block;margin-top:2px;font-size:12px}
+
+/* Explore and reported activity */
+#page-market .layout{grid-template-areas:"invest research"}
+.investment-stack{grid-area:invest}.research-stack{grid-area:research}#browse-stocks{display:none}
+.chart-refresh{align-self:end}
+#stock-research,#stock-picker,#congress-details{scroll-margin-top:58px}
+.congress-member-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:7px}
+.congress-member{min-width:0}.congress-member>details{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:0;padding:0 11px}
+.congress-member-summary{padding:10px 0;min-height:44px;font-size:14px;overflow-wrap:anywhere}
+.congress-member-summary::marker{color:var(--muted)}
+.congress-member-name{font-weight:700}.congress-member-stats{font-weight:400;color:var(--muted);font-size:12px;margin-inline-start:8px}
+.congress-member .congress-list{margin-top:0}.congress-member .congress-list>li{padding-inline:2px}
+#historyChart polyline,#chart polyline{vector-effect:non-scaling-stroke}
+.history-marker .marker-hit{fill:transparent;stroke:none;pointer-events:all}.history-marker.selected .marker-hit{stroke:none}
+@media(max-width:760px){
+  main{padding:0 max(12px,env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  header{padding:10px 0;gap:7px}.header-actions .tag{display:none}
+  header h1{font-size:clamp(16px,4.2vw,20px)}.news-ticker{padding:3px 8px;gap:5px;border-radius:7px}.news-label{margin:0}
+  #news-link{-webkit-line-clamp:2;font-size:13px}#news-source{line-height:1.25}#news-pause{min-height:44px}
+  .tabs{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;padding:6px max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));border-top:1px solid var(--line);border-bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow:visible;box-shadow:0 -2px 12px #00000012}
+  .tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px;text-align:center;font-size:14px;border-radius:8px}
+  .page,#stock-research,#stock-picker,#congress-details{scroll-margin-top:10px;scroll-margin-bottom:78px}
+  main:has(#page-market:target) .metrics,main:has(#page-class:target) .metrics,main:has(#page-congress:target) .metrics{display:none}
+  .page{padding-top:10px}.layout{gap:10px}section{padding:11px;border-radius:9px}h2{font-size:17px}small,.muted{font-size:13px}
+  button,#quotes button,.history-move-list button{min-height:44px}input,select,label input,label select{font-size:16px;min-height:44px}
+  .fields{gap:9px}label{font-size:13px}
+  #page-market .layout{grid-template-areas:"research" "invest";grid-template-columns:minmax(0,1fr)}
+  #browse-stocks{display:inline-flex;align-items:center}
+  .chart-section .section-actions{gap:6px}
+  .chart-section [aria-controls="congress-details"]{flex:1 1 100%}
+  .chart-section .section-actions>a{display:inline-flex;min-height:44px;align-items:center}
+  #historyChart{height:166px}#chart{height:138px}
+  .history-move-list{scroll-snap-type:x proximity;overscroll-behavior-inline:contain}
+  .history-move-list button{min-height:44px;scroll-snap-align:start}
+  .history-move-note{padding:10px}
+  .asset-list{max-height:360px}.asset-list table{table-layout:fixed;white-space:normal;overflow-wrap:anywhere}
+  .asset-list th:first-child,#quotes td:first-child{width:52%}.asset-list th:nth-child(2){width:28%}.asset-list th:nth-child(3){width:20%}
+  #quotes .asset-name button{width:100%;min-height:44px!important}
+  .asset-description,.quote-label{font-size:12px;line-height:1.3}
+  .congress-details{border-radius:9px;padding:10px}
+  .congress-details>summary{min-height:44px;padding-block:10px}
+  .congress-member-stats{display:block;margin-inline-start:0;padding-top:2px}
+  .congress-list li>a,.congress-sources a,.history-move-note a{display:inline-flex;align-items:center;min-height:44px}
+  #joinForm,#teacherForm{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #joinForm button{grid-column:1/-1}
+}
+@media(max-width:366px){.congress-filters,.market-filters{grid-template-columns:1fr}.fields .chart-refresh{grid-column:1/-1}.history-move-list button{padding-inline:7px}.congress-list li{gap:5px 8px}}
+
+/* Read a chart event without dragging a row of clipped labels. */
+.history-moves{border:0;padding:0;margin:10px 0 8px}
+.history-moves h3{margin:0;font-size:14px}.history-moves .section-head{align-items:baseline;gap:4px 10px}
+.history-move-note{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px;overflow-wrap:anywhere}
+.history-move-note>strong{display:block;margin-bottom:2px}
+.history-move-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));gap:6px;overflow:visible;margin:8px 0 0;padding:0}
+.history-move-list button{display:flex;align-items:baseline;justify-content:space-between;gap:4px;white-space:normal;text-align:left;min-height:44px;padding:7px 8px;border-radius:7px}
+.history-move-list button span,.history-move-list button strong{white-space:nowrap;font-size:12px}
+.history-move-list button[aria-pressed=true]{background:var(--panel);border-color:var(--fg);color:var(--fg);box-shadow:0 0 0 1px var(--fg) inset}
+#history-move-toggle{min-height:44px;border:0;padding:5px 2px;text-decoration:underline;text-underline-offset:3px}
+.congress-member-tickers{display:block;color:var(--muted);font:400 12px/1.4 system-ui,sans-serif;margin:3px 0 0}
+@media(max-width:520px){
+ .history-move-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .history-move-list button{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding-inline:7px}
+ .history-move-list button strong{font-size:13px}
+}
 </style><script src="history-events.js?v=1" defer></script><script src="app.js?v=20261210-explore" defer></script><script src="news-ticker.js?v=20261209-stock-news" defer></script><script src="congress.js?v=1" defer></script></head>
 <body><main>
 <header><div><h1>Stock Market Practice</h1></div>
@@ -70,19 +134,24 @@ header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px}.head
 <section class="connection-strip"><div class="row"><span id="connection-summary" class="muted">Loading market prices…</span><span class="spacer"></span><button id="refresh">Refresh</button></div><p id="status" role="status" class="muted"></p></section>
 </div></div></div>
 <div class="page" id="page-market" role="tabpanel" aria-labelledby="tab-market"><div class="layout">
-<div class="stack"><section><div class="section-head"><h2>Investments</h2><span class="muted" id="asset-count"></span></div><div class="fields market-filters"><label>Search<input id="asset-search" type="search" placeholder="Name or symbol"></label><label>Category<select id="asset-category"><option>All</option><option>Technology</option><option>Consumer</option><option>Finance</option><option>Healthcare</option><option>Energy</option><option>Industry</option><option>Funds</option><option>Crypto</option></select></label></div><p id="highlights" class="notice">Refresh data to see observed daily moves.</p><small>Real reported prices, with source times. Prices may be delayed; after close, practice uses the last reported price.</small><div class="scroll asset-list"><table><thead><tr><th>Investment</th><th>Quote</th><th>Change</th></tr></thead><tbody id="quotes"></tbody></table></div></section>
-</div>
-<div class="stack"><section class="chart-section"><h2>Price over time</h2><div class="fields section-actions"><label class="wide">Asset<select id="historySymbol"></select></label><label class="native-chart">Period<select id="period"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="180">180 days</option></select></label><div class="native-chart"><label>&nbsp;</label><button id="history" class="full">Show chart</button></div></div><p id="research-description" class="muted"></p><div class="research-quote" aria-live="polite"><strong id="research-price">—</strong><span id="research-change"></span></div><p id="research-asof" class="muted"></p><div class="native-chart"><p id="historyStatus" class="muted"></p><svg id="historyChart" viewBox="0 0 900 160" role="img" aria-label="Historical price chart"></svg>
-<div id="history-moves" class="history-moves" hidden><h3>Large daily moves</h3><p id="history-move-summary" class="muted"></p><div id="history-move-list" class="history-move-list" aria-label="Price moves by date"></div><div id="history-move-note" class="notice history-move-note" aria-live="polite"></div></div>
+<div class="stack research-stack"><section class="chart-section" id="stock-research"><div class="section-head"><h2>Price over time</h2><button type="button" id="browse-stocks" aria-controls="stock-picker">Find a stock</button></div><div class="fields section-actions"><label class="wide">Asset<select id="historySymbol"></select></label><label class="native-chart">Period<select id="period"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="180">180 days</option></select></label><div class="native-chart chart-refresh"><button id="history" class="full">Refresh chart</button></div></div><p id="research-description" class="muted"></p><div class="research-quote" aria-live="polite"><strong id="research-price">—</strong><span id="research-change"></span></div><p id="research-asof" class="muted"></p><div class="native-chart"><p id="historyStatus" class="muted"></p><svg id="historyChart" viewBox="0 0 900 160" role="img" aria-label="Historical price chart"></svg>
+<section id="history-moves" class="history-moves" aria-labelledby="moves-heading" hidden>
+<div class="section-head"><h3 id="moves-heading">What moved this stock?</h3><span class="muted" id="history-move-summary"></span></div>
+<div id="history-move-note" class="history-move-note" aria-live="polite"></div>
+<div id="history-move-list" class="history-move-list" aria-label="Price moves by date"></div>
+<button type="button" id="history-move-toggle" aria-controls="history-move-list" aria-expanded="false" hidden>Show all dates</button>
+</section>
 <details><summary>Daily prices</summary><div class="scroll history-scroll"><table><thead><tr><th>Date</th><th>Price</th></tr></thead><tbody id="historyRows"></tbody></table></div></details></div><div class="row section-actions"><a id="historyLink" target="_blank" rel="noopener noreferrer">More price history</a><button type="button" id="use-asset">Buy or sell this asset</button><button type="button" id="open-congress" aria-controls="congress-details">View congressional trades</button></div></section><section class="forecast-section"><h2>What might happen?</h2><p id="forecast" class="muted">Load history to calculate a historical model.</p><small>An example based on past prices, not a promise.</small></section></div>
+<div class="stack investment-stack" id="stock-picker"><section><div class="section-head"><h2>Investments</h2><span class="muted" id="asset-count"></span></div><div class="fields market-filters"><label>Search<input id="asset-search" type="search" placeholder="Name or symbol"></label><label>Category<select id="asset-category"><option>All</option><option>Technology</option><option>Consumer</option><option>Finance</option><option>Healthcare</option><option>Energy</option><option>Industry</option><option>Funds</option><option>Crypto</option></select></label></div><p id="highlights" class="notice">Refresh data to see observed daily moves.</p><small>Real reported prices, with source times. Prices may be delayed; after close, practice uses the last reported price.</small><div class="scroll asset-list"><table><thead><tr><th>Investment</th><th>Quote</th><th>Change</th></tr></thead><tbody id="quotes"></tbody></table></div></section>
+</div>
 </div>
 <div id="page-congress" aria-hidden="true"></div><details class="congress-details" id="congress-details"><summary id="congress-summary">Reported congressional trades</summary><section aria-labelledby="congress-heading">
 <div class="section-head"><h2 id="congress-heading">Reported congressional trades</h2><span class="tag">U.S. House sample</span></div>
-<p class="muted">Recent stock trades in readable U.S. House filings. Filings can lag trades by up to 45 days, and dollar amounts are reported as ranges. This is not a list of current holdings.</p>
+<p class="muted">Expand a member to see their reported House trades together. Filings can lag trades by up to 45 days. Ranges are amounts reported per trade, not balances or current holdings.</p>
 <button type="button" id="congress-selected-stock" aria-pressed="false" hidden>Filter to selected stock</button>
 <div class="fields congress-filters"><label>Search member or stock<input id="congress-search" type="search" maxlength="80" placeholder="Name, ticker or company"></label><label>Transaction<select id="congress-action"><option value="">All</option><option>Buy</option><option>Sell</option><option>Partial sale</option><option>Exchange</option></select></label></div>
 <p id="congress-status" class="muted" role="status">Loading recent filings…</p>
-<ul class="congress-list" id="congress-results" aria-label="Reported stock trades"></ul>
+<ul class="congress-member-list" id="congress-results" aria-label="Reported trades by member"></ul>
 <div id="congress-pages" class="row congress-page-controls" hidden><button type="button" id="congress-prev">Previous</button><span id="congress-page-info" class="muted"></span><button type="button" id="congress-next">Next</button></div>
 <p class="row congress-sources"><a href="https://disclosures-clerk.house.gov/FinancialDisclosure/ViewSearch" target="_blank" rel="noopener noreferrer">All House filings</a> <span aria-hidden="true">·</span> <a href="https://efdsearch.senate.gov/search/home/" target="_blank" rel="noopener noreferrer">Search Senate filings</a></p>
 </section></details>
