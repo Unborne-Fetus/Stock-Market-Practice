@@ -7,10 +7,15 @@ on:
       - 'app.js'
       - 'class.js'
       - 'news-ticker.js'
+      - 'congress.js'
+      - 'congress-data.json'
+      - 'scripts/congress-data.py'
       - 'server.cjs'
       - 'test/**'
       - 'package.json'
       - '.github/workflows/build.yml'
+  schedule:
+    - cron: '57 10 * * *'
   workflow_dispatch:
 concurrency:
   group: stock-practice-web
@@ -33,8 +38,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check app.js && node --check class.js && node --check news-ticker.js && node --check server.cjs
+      - run: node --check app.js && node --check class.js && node --check news-ticker.js && node --check congress.js && node --check server.cjs
       - run: node --test
+      - name: Restore last successful Congress snapshot
+        uses: actions/cache/restore@v4
+        with:
+          path: .congress-cache
+          key: congress-house-v1-${{ github.run_id }}
+          restore-keys: congress-house-v1-
+      - name: Refresh published House filings
+        shell: bash
+        run: |
+          mkdir -p .congress-cache
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y poppler-utils || true
+          fi
+          if ! timeout 100s python3 scripts/congress-data.py .congress-cache/congress-data.json; then
+            echo "::warning::Official House refresh unavailable; retaining the prior dated snapshot."
+          fi
+      - name: Save latest verified snapshot
+        if: success() && github.run_attempt == 1
+        uses: actions/cache/save@v4
+        with:
+          path: .congress-cache
+          key: congress-house-v1-${{ github.run_id }}
       - uses: actions/configure-pages@v5
       - name: Prepare versioned web files
         shell: bash
@@ -44,10 +71,17 @@ jobs:
           cp app.js "public/app-${version}.js"
           cp class.js "public/class-${version}.js"
           cp news-ticker.js "public/news-ticker-${version}.js"
-          sed -E "s@src=\"app\.js(\?[^\"]*)?\"@src=\"app-${version}.js\"@g; s@src=\"class\.js(\?[^\"]*)?\"@src=\"class-${version}.js\"@g; s@src=\"news-ticker\.js(\?[^\"]*)?\"@src=\"news-ticker-${version}.js\"@g; s@</footer>@ · Web build ${version}</footer>@" index.html > public/index.html
+          cp congress.js "public/congress-${version}.js"
+          if [ -s .congress-cache/congress-data.json ]; then
+            cp .congress-cache/congress-data.json public/congress-data.json
+          else
+            cp congress-data.json public/congress-data.json
+          fi
+          sed -E "s@src=\"app\.js(\?[^\"]*)?\"@src=\"app-${version}.js\"@g; s@src=\"class\.js(\?[^\"]*)?\"@src=\"class-${version}.js\"@g; s@src=\"news-ticker\.js(\?[^\"]*)?\"@src=\"news-ticker-${version}.js\"@g; s@src=\"congress\.js(\?[^\"]*)?\"@src=\"congress-${version}.js\"@g; s@</footer>@ · Web build ${version}</footer>@" index.html > public/index.html
           grep -Fq "app-${version}.js" public/index.html
           grep -Fq "class-${version}.js" public/index.html
           grep -Fq "news-ticker-${version}.js" public/index.html
+          grep -Fq "congress-${version}.js" public/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

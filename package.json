@@ -21,6 +21,7 @@
       "app.js",
       "class.js",
       "news-ticker.js",
+      "congress.js",
       "desktop.cjs",
       "preload.cjs",
       "package.json"
