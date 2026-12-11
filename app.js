@@ -867,7 +867,8 @@ function updateLayout(){
   $('order-description').textContent=DESCRIPTIONS[k]||'';
   const quoteText=x?k+' · '+money(x.price)+' · '+quoteLabel(k,x)+' · '+(x.source||(cryptoAsset(k)?'Coinbase':'Market feed'))+' · '+time(x.time):'Price unavailable. Retrying automatically.';
   $('order-quote').textContent=quoteText+(!s?' · Start practicing to place an order.':!active()?' · Your practice has finished.':!fresh?' · Trading unavailable until a recent price arrives.':'');
-  $('connection-summary').textContent=K.filter(eligible).length+'/'+K.length+' prices ready for practice.';
+  const now=Date.now();
+  $('connection-summary').textContent=K.filter(symbol=>eligible(symbol,now)).length+'/'+K.length+' prices ready for practice.';
 }
 
 boot();
