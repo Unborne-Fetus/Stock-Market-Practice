@@ -329,10 +329,20 @@ async function marketFeed(){if(feed&&Date.now()-feedAt<60000)return feed;if(feed
 function stockQuote(data,k){let x=data?.quotes?.[k];if(!x||!num(x.price)||x.price<=0||!num(x.time)||x.time<=0||x.time>Date.now()+60000)throw Error('Price unavailable');const source=x.source||data.source;return {price:x.price,time:x.time,change:num(x.change)?x.change:null,source,reference:['IEX HIST','Yahoo Finance'].includes(source)&&x.reference===true}}
 async function quote(k){if(cryptoAsset(k)){let u='https://api.exchange.coinbase.com/products/'+k+'-USD/',r=await get(u+'ticker');let p=+r.price,t=Date.parse(r.time);if(!(p>0)||!num(t))throw Error('Invalid quote');let change=null;try{let z=await get(u+'stats');if(+z.open>0)change=(p/+z.open-1)*100}catch{}return {price:p,time:t,change}}return stockQuote(await marketFeed(),k)}
 async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;try{const update=async k=>{q[k]=await quote(k);if(s&&!s.ended)s.last[k]=q[k]};
-const other=Promise.allSettled(K.filter(k=>!cryptoAsset(k)).map(update));
-const crypto=K.filter(cryptoAsset),cryptoResults=[];
-for(let i=0;i<crypto.length;i+=3)cryptoResults.push(...await Promise.allSettled(crypto.slice(i,i+3).map(update)));
-const results=[...await other,...cryptoResults];if(s&&!s.ended&&Date.now()>=s.start+30*DAY)finish();if(active()){await tickStockBot();sample();save()}let count=results.filter(x=>x.status==='fulfilled').length;status(count===K.length?'Prices updated.':count===0?'Prices temporarily unavailable. Retrying automatically.':count+' prices updated. Some prices are unavailable.');}catch(e){status(e.message)}finally{busy=false;$('refresh').disabled=false;render()}}
+// The shared stock/bond feed and Coinbase settle independently. Display
+// available non-crypto quotes without waiting for slow crypto batches.
+const other=Promise.allSettled(K.filter(k=>!cryptoAsset(k)).map(update)).then(results=>{
+  if(results.some(result=>result.status==='fulfilled'))render();
+  return results;
+});
+const crypto=K.filter(cryptoAsset);
+const cryptoWork=(async()=>{
+  const results=[];
+  for(let i=0;i<crypto.length;i+=3)results.push(...await Promise.allSettled(crypto.slice(i,i+3).map(update)));
+  return results;
+})();
+const [otherResults,cryptoResults]=await Promise.all([other,cryptoWork]);
+const results=[...otherResults,...cryptoResults];if(s&&!s.ended&&Date.now()>=s.start+30*DAY)finish();if(active()){await tickStockBot();sample();save()}let count=results.filter(x=>x.status==='fulfilled').length;status(count===K.length?'Prices updated.':count===0?'Prices temporarily unavailable. Retrying automatically.':count+' prices updated. Some prices are unavailable.');}catch(e){status(e.message)}finally{busy=false;$('refresh').disabled=false;render()}}
 function rows(id,data){let body=$(id);body.replaceChildren();let empty={holdings:[4,'No investments yet. Buy an asset to get started.'],trades:[4,'No activity yet.'],historyRows:[2,'No price history loaded.'],'bot-holdings':[3,'No investments yet.'],'bot-trades':[7,'No bot trades yet.']};if(!data.length&&empty[id]){let tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=empty[id][0];td.className='empty-row';td.textContent=empty[id][1];tr.append(td);body.append(tr);return}for(let cells of data){let tr=document.createElement('tr');for(let [i,val] of cells.entries()){let td=document.createElement('td');td.textContent=String(val??'—');if(id==='quotes'&&i===1){let stamp=document.createElement('small');stamp.className='quote-label';stamp.textContent=quoteLabel(cells[0],q[cells[0]]);if(q[cells[0]])td.title=(q[cells[0]].source||'Coinbase')+' · '+time(q[cells[0]].time);td.append(stamp)}if(id==='quotes'&&i===2&&num(q[cells[0]]?.change))td.className=q[cells[0]].change>=0?'up':'down';if(id==='quotes'&&i===0){let name=document.createElement('span'),b=document.createElement('button'),detail=document.createElement('small');name.className='asset-name';b.type='button';b.textContent=A[val][0]+' ('+val+')';b.addEventListener('click',()=>researchAsset(val));detail.className='asset-description';detail.textContent=DESCRIPTIONS[val];name.append(b);td.replaceChildren(name,detail)}if(id==='trades'&&i===1)td.className=val==='Buy'?'up':'down';tr.append(td)}if(id==='quotes')tr.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')researchAsset(cells[0])});body.append(tr)}}
 const chartTraces=new Map();
 function plotGeometry(svg, prices) {
